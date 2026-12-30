@@ -1,0 +1,4 @@
+# Solar Ring v0.3 — uncompiled source
+Forerunner 965 (454 × 454). Open monkey.jungle in VS Code with Garmin Connect IQ SDK and Monkey C extension. Generate your own developer signing key. Build and test on fr965 simulator, then export an IQ package and submit through https://apps.garmin.com/developer.
+
+Changes: gradient bitmap digits, outline hours, filled minutes, smaller seconds, left-shifted clock, date above, temperature and notification count below, no heart rate or steps. Battery and solar arcs retained. Glyphs are an approximation, not the exact Garmin font. Weather icon is a generic placeholder; solar colors remain discrete. Date is numeric. No SDK/compiler available: API signatures (especially solar, notification count and drawing), resources, AOD compliance and seconds cadence require verification. No signed PRG or IQ package produced.
