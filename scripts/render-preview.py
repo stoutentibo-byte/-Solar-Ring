@@ -43,7 +43,8 @@ def solar(m,r,s):
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
 paste('Backdrop',CX-180,CY-122)
-for i in range(60):line(pt(i*6-90,R),pt(i*6-90,R-(12 if i%5==0 else 5)),(136,139,144) if i%5==0 else (54,56,59))
+TR=454*.494
+for i in range(60):line(pt(i*6-90,TR),pt(i*6-90,TR-(12 if i%5==0 else 5)),(136,139,144) if i%5==0 else (54,56,59))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
 for i in range(0,length,3):
  end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))

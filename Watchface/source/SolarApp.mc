@@ -142,7 +142,8 @@ class SolarView extends WatchUi.WatchFace {
         ];
         ticks = [];
         var w = dc.getWidth();
-        var r = w * 0.475;
+        // Independent seconds/minute tick radius, nearly touching the usable screen edge.
+        var r = w * 0.494;
         var cx = w / 2;
         var cy = dc.getHeight() / 2;
         for (var i = 0; i < 60; i++) {
