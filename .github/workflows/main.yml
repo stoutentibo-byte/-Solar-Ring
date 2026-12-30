@@ -1,0 +1,28 @@
+name: Solar Ring Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify project
+        working-directory: Watchface
+        run: |
+          ls -R
+          test -f manifest.xml
+          test -f monkey.jungle
+          java -version
