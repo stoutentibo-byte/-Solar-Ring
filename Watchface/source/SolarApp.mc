@@ -7,6 +7,8 @@ using Toybox.Time.Gregorian;
 using Toybox.Math;
 using Toybox.Lang;
 using Toybox.Weather;
+using Toybox.Position;
+using Toybox.Activity;
 
 class SolarApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -22,7 +24,17 @@ class SolarView extends WatchUi.WatchFace {
     var lastWeatherDay = -1;
     var battery = 0;
     var notificationCount = 0;
-    var temperatureLabel = "--";
+    var temperatureLabel = null;
+    var weatherIcon = 1;
+    var icons as Lang.Array<Graphics.BitmapType> = [];
+    var batteryFont = Graphics.FONT_XTINY;
+    var dateFont = Graphics.FONT_XTINY;
+    var infoFont = Graphics.FONT_XTINY;
+    var solarFont = Graphics.FONT_XTINY;
+    var sleepFont = Graphics.FONT_XTINY;
+    var cachedCoordinates as Lang.Array<Lang.Numeric> or Null = null;
+    var weekdays as Lang.Array<Lang.String> = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    var months as Lang.Array<Lang.String> = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     var sunrise = null;
     var sunset = null;
     var tomorrowSunrise = null;
@@ -50,7 +62,7 @@ class SolarView extends WatchUi.WatchFace {
         // Equal native arc endpoints draw a complete circle, not an empty arc.
         if (b.toNumber() <= a.toNumber()) { return; }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(3);
+        dc.setPenWidth(4);
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, angleForDc(a.toNumber()), angleForDc(b.toNumber()));
     }
     function label(dc, x, y, font, s, col) {
@@ -70,10 +82,10 @@ class SolarView extends WatchUi.WatchFace {
         return clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d");
     }
     function solarColor(m, rise, set) {
-        if (m < rise - 45 || m > set + 45) { return 0x394963; }
-        if (m < rise + 45) { return 0xc98c58; }
-        if (m > set - 45) { return 0xb66a52; }
-        return 0xd6bf79;
+        if (m < rise - 45 || m > set + 45) { return 0x455475; }
+        if (m < rise + 45) { return 0xe59a50; }
+        if (m > set - 45) { return 0xd56b59; }
+        return 0xe8c86f;
     }
     function makeSolarSegments(sr, ss) {
         // Combine adjoining colors into at most five native arcs rather than 70 per-degree loops.
@@ -91,7 +103,21 @@ class SolarView extends WatchUi.WatchFace {
         solarSegments.add([start, 125, color]);
     }
 
+    function fineFont(size) {
+        try {
+            var font = Graphics.getVectorFont({:face => ["RobotoCondensedRegular", "RobotoRegular"], :size => size});
+            if (font != null) { return font; }
+        } catch (e) {}
+        return Graphics.FONT_XTINY;
+    }
     function onLayout(dc) {
+        batteryFont = fineFont(25);
+        dateFont = fineFont(29);
+        infoFont = fineFont(29);
+        solarFont = fineFont(25);
+        sleepFont = fineFont(42);
+        icons = [WatchUi.loadResource(Rez.Drawables.WeatherSun), WatchUi.loadResource(Rez.Drawables.WeatherCloud), WatchUi.loadResource(Rez.Drawables.WeatherRain), WatchUi.loadResource(Rez.Drawables.WeatherSnow), WatchUi.loadResource(Rez.Drawables.Bell), WatchUi.loadResource(Rez.Drawables.Sunrise), WatchUi.loadResource(Rez.Drawables.Sunset)];
+        try { cachedCoordinates = Application.Storage.getValue("solarLocation") as Lang.Array<Lang.Numeric> or Null; } catch (e) {}
         glyphs = [
             [(WatchUi.loadResource(Rez.Drawables.Hour0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour9) as Graphics.BitmapType)],
             [(WatchUi.loadResource(Rez.Drawables.Minute0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute9) as Graphics.BitmapType)],
@@ -109,6 +135,38 @@ class SolarView extends WatchUi.WatchFace {
         }
     }
 
+    function getSolarLocation(weather) {
+        // Read existing Garmin weather or GPS fixes; never turn GPS on or send location externally.
+        var location = null;
+        if (weather != null) { location = weather.observationLocationPosition; }
+        if (location == null) {
+            try {
+                var info = Position.getInfo();
+                if (info != null) { location = info.position; }
+            } catch (e) {}
+        }
+        if (location == null) {
+            try { location = Activity.getActivityInfo().currentLocation; } catch (e) {}
+        }
+        if (location != null) {
+            var coords = location.toDegrees() as Lang.Array<Lang.Numeric>;
+            if (cachedCoordinates == null || Math.abs(coords[0] - cachedCoordinates[0]) > 0.02 || Math.abs(coords[1] - cachedCoordinates[1]) > 0.02) {
+                cachedCoordinates = coords;
+                try { Application.Storage.setValue("solarLocation", coords); } catch (e) {}
+            }
+            return location;
+        }
+        if (cachedCoordinates != null) {
+            return new Position.Location({:latitude => cachedCoordinates[0], :longitude => cachedCoordinates[1], :format => :degrees});
+        }
+        return null;
+    }
+    function weatherSymbol(condition) {
+        if (condition == Weather.CONDITION_CLEAR || condition == Weather.CONDITION_PARTLY_CLEAR) { return 0; }
+        if (condition == Weather.CONDITION_RAIN || condition == Weather.CONDITION_LIGHT_RAIN || condition == Weather.CONDITION_HEAVY_RAIN || condition == Weather.CONDITION_LIGHT_SHOWERS || condition == Weather.CONDITION_HEAVY_SHOWERS || condition == Weather.CONDITION_THUNDERSTORMS || condition == Weather.CONDITION_RAIN_SNOW) { return 2; }
+        if (condition == Weather.CONDITION_SNOW || condition == Weather.CONDITION_LIGHT_SNOW || condition == Weather.CONDITION_HEAVY_SNOW) { return 3; }
+        return 1;
+    }
     function refreshData(now) {
         var minuteKey = (now.value() / 60).toNumber();
         var date = Gregorian.info(now, Time.FORMAT_SHORT);
@@ -120,40 +178,33 @@ class SolarView extends WatchUi.WatchFace {
             battery = System.getSystemStats().battery;
             if (settings has :notificationCount) { notificationCount = settings.notificationCount; }
         }
-        // Garmin weather is cached and generally refreshed every 15 minutes. Solar only needs
-        // to be recalculated periodically; do not make weather calls on each wake-mode second.
-        if (lastWeatherDay == dayKey && lastWeatherMinute >= 0 && minuteKey >= lastWeatherMinute && minuteKey - lastWeatherMinute < 15) { return; }
+        var interval = sunrise == null && sunset == null ? 1 : 15;
+        if (lastWeatherDay == dayKey && lastWeatherMinute >= 0 && minuteKey >= lastWeatherMinute && minuteKey - lastWeatherMinute < interval) { return; }
         lastWeatherMinute = minuteKey;
         lastWeatherDay = dayKey;
-        temperatureLabel = "--";
-        sunrise = null;
-        sunset = null;
-        tomorrowSunrise = null;
-        solarSegments = [];
+        var weather = null;
         try {
-            var weather = Weather.getCurrentConditions();
+            weather = Weather.getCurrentConditions();
             if (weather != null) {
                 var temperature = weather.temperature;
                 if (temperature != null) {
                     if (System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE) { temperature = temperature * 9.0 / 5 + 32; }
                     temperatureLabel = Math.round(temperature).format("%d") + "°";
-                }
-                // The SDK requires a real Position.Location; null does not compile.
-                var location = weather.observationLocationPosition;
-                if (location != null) {
-                    sunrise = Weather.getSunrise(location, now);
-                    sunset = Weather.getSunset(location, now);
-                    tomorrowSunrise = Weather.getSunrise(location, now.add(new Time.Duration(86400)));
-                    if (sunrise != null && sunset != null) { makeSolarSegments(minutes(sunrise), minutes(sunset)); }
+                    weatherIcon = weatherSymbol(weather.condition);
                 }
             }
-        } catch (e) {
-            // Weather can be stale or unavailable without a connected phone. Keep a working clock.
-            sunrise = null;
-            sunset = null;
-            tomorrowSunrise = null;
-            solarSegments = [];
-        }
+        } catch (e) {}
+        // Solar data is independent of the temperature. A missing weather fix is not fatal.
+        try {
+            var location = getSolarLocation(weather);
+            if (location != null) {
+                sunrise = Weather.getSunrise(location, now);
+                sunset = Weather.getSunset(location, now);
+                tomorrowSunrise = Weather.getSunrise(location, now.add(new Time.Duration(86400)));
+                solarSegments = [];
+                if (sunrise != null && sunset != null) { makeSolarSegments(minutes(sunrise), minutes(sunset)); }
+            }
+        } catch (e) {}
     }
     function drawClock(dc, t) {
         var hour = clockHour(t.hour);
@@ -162,23 +213,20 @@ class SolarView extends WatchUi.WatchFace {
         dc.drawBitmap(345, 213, glyphs[2][(t.sec / 10).toNumber()]);
         dc.drawBitmap(362, 213, glyphs[2][t.sec % 10]);
     }
+    function infoPair(dc, center, y, icon, text, font, color) {
+        var width = dc.getTextWidthInPixels(text, font);
+        var left = center - (26 + 9 + width) / 2;
+        dc.drawBitmap(left, y - 13, icons[icon]);
+        label(dc, left + 35 + width / 2, y, font, text, color);
+    }
     function drawInfo(dc, cx, h) {
-        var y = h * 0.72;
-        label(dc, cx - 52, y, Graphics.FONT_SMALL, temperatureLabel, 0xaaaaaa);
-        if (notificationCount != null && notificationCount > 0) {
-            label(dc, cx + 52, y, Graphics.FONT_SMALL, notificationCount.toString(), 0xaaaaaa);
+        var y = h * 0.71;
+        var hasNotifications = notificationCount != null && notificationCount > 0;
+        if (temperatureLabel != null) {
+            infoPair(dc, hasNotifications ? cx - 62 : cx, y, weatherIcon, temperatureLabel, infoFont, 0xb3b6ba);
         }
-        dc.setColor(0xaaaaaa, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        var x = cx - 85;
-        dc.drawCircle(x, y - 3, 5);
-        dc.drawLine(x - 8, y + 5, x + 8, y + 5);
-        if (notificationCount != null && notificationCount > 0) {
-            x = cx + 26;
-            dc.drawArc(x, y, 7, Graphics.ARC_CLOCKWISE, 180, 0);
-            dc.drawLine(x - 7, y, x - 7, y + 5);
-            dc.drawLine(x + 7, y, x + 7, y + 5);
-            dc.drawLine(x - 9, y + 5, x + 9, y + 5);
+        if (hasNotifications) {
+            infoPair(dc, temperatureLabel != null ? cx + 62 : cx, y, 4, notificationCount.toString(), infoFont, 0xb3b6ba);
         }
     }
     function drawAlwaysOn(dc, now, t, cx, cy) {
@@ -186,7 +234,7 @@ class SolarView extends WatchUi.WatchFace {
         // Alternate between non-overlapping positions to avoid persistent lit pixels.
         var y = cy + (t.min % 2 == 0 ? -42 : 42);
         is24Hour = System.getDeviceSettings().is24Hour;
-        label(dc, cx, y, Graphics.FONT_NUMBER_MEDIUM, fmt(now), 0x777777);
+        label(dc, cx, y, sleepFont, fmt(now), 0x777777);
     }
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -208,22 +256,23 @@ class SolarView extends WatchUi.WatchFace {
         }
         arc(dc, 235, 305, r, cx, cy, 0x48484b);
         arc(dc, 235, 235 + 70 * battery / 100.0, r, cx, cy, batteryColor(battery));
-        label(dc, cx, h * 0.18, Graphics.FONT_TINY, battery.format("%d") + "%", 0x999999);
-        label(dc, cx, h * 0.27, Graphics.FONT_SMALL, t.day.format("%02d") + " / " + t.month.format("%02d"), 0xaaaaaa);
+        label(dc, cx, h * 0.18, batteryFont, battery.format("%d") + "%", 0xa2a5a9);
+        label(dc, cx, h * 0.27, dateFont, weekdays[t.day_of_week - 1] + "  " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
         drawClock(dc, t);
         drawInfo(dc, cx, h);
-        arc(dc, 55, 125, r, cx, cy, 0x394963);
+        arc(dc, 55, 125, r, cx, cy, 0x424a55);
         for (var j = 0; j < solarSegments.size(); j++) {
             var segment = solarSegments[j];
             arc(dc, segment[0], segment[1], r, cx, cy, segment[2]);
         }
         var next = null;
+        var nextIcon = 5;
         if (sunrise != null && sunset != null) {
             if (now.value() < sunrise.value()) { next = sunrise; }
-            else if (now.value() < sunset.value()) { next = sunset; }
+            else if (now.value() < sunset.value()) { next = sunset; nextIcon = 6; }
             else { next = tomorrowSunrise; }
         }
-        label(dc, cx, h * 0.82, Graphics.FONT_TINY, next == null ? "--:--" : fmt(next), 0xaaaaaa);
+        if (next != null) { infoPair(dc, cx, h * 0.82, nextIcon, fmt(next), solarFont, 0xa2a5a9); }
         var dot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, r, cx, cy);
         dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(dot[0], dot[1], 4);

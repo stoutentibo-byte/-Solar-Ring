@@ -30,4 +30,12 @@
 <bitmap id="Second7" filename="Second7.png" />
 <bitmap id="Second8" filename="Second8.png" />
 <bitmap id="Second9" filename="Second9.png" />
+
+<bitmap id="WeatherSun" filename="WeatherSun.png" />
+<bitmap id="WeatherCloud" filename="WeatherCloud.png" />
+<bitmap id="WeatherRain" filename="WeatherRain.png" />
+<bitmap id="WeatherSnow" filename="WeatherSnow.png" />
+<bitmap id="Bell" filename="Bell.png" />
+<bitmap id="Sunrise" filename="Sunrise.png" />
+<bitmap id="Sunset" filename="Sunset.png" />
 </drawables>
