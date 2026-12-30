@@ -28,6 +28,7 @@ class SolarView extends WatchUi.WatchFace {
     var weatherIcon = 1;
     var icons as Lang.Array<Graphics.BitmapType> = [];
     var metaFont = Graphics.FONT_XTINY;
+    var smallFont = Graphics.FONT_XTINY;
     var cachedLocation as Position.Location or Null = null;
     var batterySegments as Lang.Array<Lang.Array<Lang.Number>> = [];
     var weekdays as Lang.Array<Lang.String> = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -130,6 +131,7 @@ class SolarView extends WatchUi.WatchFace {
     function onLayout(dc) {
         // Static, small bitmap font; no dynamic vector font allocations in the watch face.
         try { metaFont = WatchUi.loadResource(Rez.Fonts.Meta); } catch (e) { metaFont = Graphics.FONT_XTINY; }
+        try { smallFont = WatchUi.loadResource(Rez.Fonts.MetaSmall); } catch (e) { smallFont = metaFont; }
         icons = [WatchUi.loadResource(Rez.Drawables.WeatherSun), WatchUi.loadResource(Rez.Drawables.WeatherCloud), WatchUi.loadResource(Rez.Drawables.WeatherRain), WatchUi.loadResource(Rez.Drawables.WeatherSnow), WatchUi.loadResource(Rez.Drawables.Bell), WatchUi.loadResource(Rez.Drawables.Sunrise), WatchUi.loadResource(Rez.Drawables.Sunset)];
         glyphs = [
             [(WatchUi.loadResource(Rez.Drawables.Hour0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour9) as Graphics.BitmapType)],
@@ -138,7 +140,7 @@ class SolarView extends WatchUi.WatchFace {
         ];
         ticks = [];
         var w = dc.getWidth();
-        var r = w * 0.43;
+        var r = w * 0.475;
         var cx = w / 2;
         var cy = dc.getHeight() / 2;
         for (var i = 0; i < 60; i++) {
@@ -159,9 +161,9 @@ class SolarView extends WatchUi.WatchFace {
         return cachedLocation;
     }
     function weatherSymbol(condition) {
-        if (condition == Weather.CONDITION_CLEAR || condition == Weather.CONDITION_PARTLY_CLEAR) { return 0; }
-        if (condition == Weather.CONDITION_RAIN || condition == Weather.CONDITION_LIGHT_RAIN || condition == Weather.CONDITION_HEAVY_RAIN || condition == Weather.CONDITION_LIGHT_SHOWERS || condition == Weather.CONDITION_HEAVY_SHOWERS || condition == Weather.CONDITION_THUNDERSTORMS || condition == Weather.CONDITION_RAIN_SNOW) { return 2; }
-        if (condition == Weather.CONDITION_SNOW || condition == Weather.CONDITION_LIGHT_SNOW || condition == Weather.CONDITION_HEAVY_SNOW) { return 3; }
+        if (condition == Weather.CONDITION_CLEAR || condition == Weather.CONDITION_PARTLY_CLEAR || condition == Weather.CONDITION_MOSTLY_CLEAR || condition == Weather.CONDITION_FAIR) { return 0; }
+        if (condition == Weather.CONDITION_RAIN || condition == Weather.CONDITION_LIGHT_RAIN || condition == Weather.CONDITION_HEAVY_RAIN || condition == Weather.CONDITION_LIGHT_SHOWERS || condition == Weather.CONDITION_HEAVY_SHOWERS || condition == Weather.CONDITION_THUNDERSTORMS || condition == Weather.CONDITION_RAIN_SNOW || condition == Weather.CONDITION_SHOWERS || condition == Weather.CONDITION_SCATTERED_SHOWERS || condition == Weather.CONDITION_DRIZZLE || condition == Weather.CONDITION_FREEZING_RAIN || condition == Weather.CONDITION_LIGHT_RAIN_SNOW || condition == Weather.CONDITION_HEAVY_RAIN_SNOW || condition == Weather.CONDITION_SCATTERED_THUNDERSTORMS || condition == Weather.CONDITION_CHANCE_OF_SHOWERS || condition == Weather.CONDITION_CLOUDY_CHANCE_OF_RAIN || condition == Weather.CONDITION_UNKNOWN_PRECIPITATION) { return 2; }
+        if (condition == Weather.CONDITION_SNOW || condition == Weather.CONDITION_LIGHT_SNOW || condition == Weather.CONDITION_HEAVY_SNOW || condition == Weather.CONDITION_FLURRIES || condition == Weather.CONDITION_SLEET || condition == Weather.CONDITION_WINTRY_MIX || condition == Weather.CONDITION_ICE_SNOW) { return 3; }
         return 1;
     }
     function refreshData(now) {
@@ -210,9 +212,9 @@ class SolarView extends WatchUi.WatchFace {
     function drawClock(dc, t) {
         var hour = clockHour(t.hour);
         var digits = [(hour / 10).toNumber(), hour % 10, (t.min / 10).toNumber(), t.min % 10];
-        for (var k = 0; k < 4; k++) { dc.drawBitmap(82 + k * 65, 160, glyphs[k < 2 ? 0 : 1][digits[k]]); }
-        dc.drawBitmap(345, 255, glyphs[2][(t.sec / 10).toNumber()]);
-        dc.drawBitmap(362, 255, glyphs[2][t.sec % 10]);
+        for (var k = 0; k < 4; k++) { dc.drawBitmap(59 + k * 67, 151, glyphs[k < 2 ? 0 : 1][digits[k]]); }
+        dc.drawBitmap(340, 262, glyphs[2][(t.sec / 10).toNumber()]);
+        dc.drawBitmap(359, 262, glyphs[2][t.sec % 10]);
     }
     function infoPair(dc, center, y, icon, text, font, color) {
         var width = dc.getTextWidthInPixels(text, font);
@@ -242,7 +244,7 @@ class SolarView extends WatchUi.WatchFace {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
-        var r = w * 0.43;
+        var r = w * 0.475;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         var now = Time.now();
@@ -261,7 +263,7 @@ class SolarView extends WatchUi.WatchFace {
             arc(dc, bs[0], bs[1], r, cx, cy, bs[2]);
         }
         try {
-            label(dc, cx, h * 0.14, metaFont, battery.format("%d") + "%", 0xa2a5a9);
+            label(dc, cx, h * 0.10, smallFont, battery.format("%d") + "%", 0xa2a5a9);
             label(dc, cx, h * 0.27, metaFont, weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
         } catch (e) {}
         try { drawClock(dc, t); } catch (e) { label(dc, cx, cy, Graphics.FONT_NUMBER_MILD, fmt(now), 0xaaaaaa); }
@@ -278,7 +280,7 @@ class SolarView extends WatchUi.WatchFace {
             else if (now.value() < sunset.value()) { next = sunset; nextIcon = 6; }
             else { next = tomorrowSunrise; }
         }
-        if (next != null) { try { infoPair(dc, cx, h * 0.86, nextIcon, fmt(next), metaFont, 0xa2a5a9); } catch (e) {} }
+        if (next != null) { try { infoPair(dc, cx, h * 0.90, nextIcon, fmt(next), smallFont, 0xa2a5a9); } catch (e) {} }
         var dot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, r, cx, cy);
         dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(dot[0], dot[1], 4);
