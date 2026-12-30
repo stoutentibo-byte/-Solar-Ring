@@ -30,8 +30,8 @@ class SolarView extends WatchUi.WatchFace {
     var metaFont = Graphics.FONT_XTINY;
     var cachedLocation as Position.Location or Null = null;
     var batterySegments as Lang.Array<Lang.Array<Lang.Number>> = [];
-    var weekdays as Lang.Array<Lang.String> = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-    var months as Lang.Array<Lang.String> = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    var weekdays as Lang.Array<Lang.String> = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var months as Lang.Array<Lang.String> = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     var sunrise = null;
     var sunset = null;
     var tomorrowSunrise = null;
@@ -211,8 +211,8 @@ class SolarView extends WatchUi.WatchFace {
         var hour = clockHour(t.hour);
         var digits = [(hour / 10).toNumber(), hour % 10, (t.min / 10).toNumber(), t.min % 10];
         for (var k = 0; k < 4; k++) { dc.drawBitmap(82 + k * 65, 160, glyphs[k < 2 ? 0 : 1][digits[k]]); }
-        dc.drawBitmap(345, 213, glyphs[2][(t.sec / 10).toNumber()]);
-        dc.drawBitmap(362, 213, glyphs[2][t.sec % 10]);
+        dc.drawBitmap(345, 255, glyphs[2][(t.sec / 10).toNumber()]);
+        dc.drawBitmap(362, 255, glyphs[2][t.sec % 10]);
     }
     function infoPair(dc, center, y, icon, text, font, color) {
         var width = dc.getTextWidthInPixels(text, font);
@@ -261,8 +261,8 @@ class SolarView extends WatchUi.WatchFace {
             arc(dc, bs[0], bs[1], r, cx, cy, bs[2]);
         }
         try {
-            label(dc, cx, h * 0.18, metaFont, battery.format("%d") + "%", 0xa2a5a9);
-            label(dc, cx, h * 0.27, metaFont, weekdays[t.day_of_week - 1] + "  " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
+            label(dc, cx, h * 0.14, metaFont, battery.format("%d") + "%", 0xa2a5a9);
+            label(dc, cx, h * 0.27, metaFont, weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
         } catch (e) {}
         try { drawClock(dc, t); } catch (e) { label(dc, cx, cy, Graphics.FONT_NUMBER_MILD, fmt(now), 0xaaaaaa); }
         try { drawInfo(dc, cx, h); } catch (e) {}
@@ -278,7 +278,7 @@ class SolarView extends WatchUi.WatchFace {
             else if (now.value() < sunset.value()) { next = sunset; nextIcon = 6; }
             else { next = tomorrowSunrise; }
         }
-        if (next != null) { try { infoPair(dc, cx, h * 0.82, nextIcon, fmt(next), metaFont, 0xa2a5a9); } catch (e) {} }
+        if (next != null) { try { infoPair(dc, cx, h * 0.86, nextIcon, fmt(next), metaFont, 0xa2a5a9); } catch (e) {} }
         var dot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, r, cx, cy);
         dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(dot[0], dot[1], 4);
