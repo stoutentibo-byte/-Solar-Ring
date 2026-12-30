@@ -1,6 +1,6 @@
 # Solar Ring — development and beta checklist
 
-Target: `fr965` (Forerunner 965, 454 × 454 AMOLED). Existing artwork and layout retained. The app ID remains unchanged. SDK 9.3.1 (2026-12-08) is pinned for reproducible compilation.
+Target: `fr965` (Forerunner 965, 454 × 454 AMOLED). Existing artwork and layout retained. The app ID is specific to the beta registered with the account paired to the watch; the earlier beta was uploaded to a different account. Use the current manifest ID and the same developer key for all updates to the new beta. SDK 9.3.1 (2026-12-08) is pinned for reproducible compilation.
 
 ## Build
 
@@ -25,7 +25,7 @@ Linux simulator requires the installed profile, fonts, supported graphical envir
 
 ## Private beta installation on iPhone
 
-A successful target build and signed package export are prerequisites. With the simulator unavailable on the build host, a private beta can be used for the first runtime test on the watch. Use the [Garmin Connect IQ developer dashboard](https://apps.garmin.com/developer) with the same Garmin account used by the paired iPhone. Choose beta/in-development distribution rather than public release. Upload `SolarRing.iq`, fill required listing metadata and provide the private beta download link. Open the link on iPhone and install/sync with the Forerunner 965 using Connect IQ/Garmin Connect. The `.iq` file itself is a store package, not an iPhone sideload file. No public submission is authorized by this beta workflow.
+A successful target build and signed package export are prerequisites. With the simulator unavailable on the build host, a private beta can be used for the first runtime test on the watch. Use the [Garmin Connect IQ developer dashboard](https://apps-developer.garmin.com/developer/dashboard) with the same Garmin account used by the paired iPhone. Choose beta/in-development distribution rather than public release. Upload `SolarRing.iq`, fill required listing metadata and provide the private beta download link. Open the link on iPhone and install/sync with the Forerunner 965 using Connect IQ/Garmin Connect. The `.iq` file itself is a store package, not an iPhone sideload file. No public submission is authorized by this beta workflow.
 
 ## CI and release signing
 
