@@ -29,6 +29,7 @@ class SolarView extends WatchUi.WatchFace {
     var icons as Lang.Array<Graphics.BitmapType> = [];
     var metaFont = Graphics.FONT_XTINY;
     var smallFont = Graphics.FONT_XTINY;
+    var backdrop as Graphics.BitmapType or Null = null;
     var cachedLocation as Position.Location or Null = null;
     var batterySegments as Lang.Array<Lang.Array<Lang.Number>> = [];
     var weekdays as Lang.Array<Lang.String> = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -132,6 +133,7 @@ class SolarView extends WatchUi.WatchFace {
         // Static, small bitmap font; no dynamic vector font allocations in the watch face.
         try { metaFont = WatchUi.loadResource(Rez.Fonts.Meta); } catch (e) { metaFont = Graphics.FONT_XTINY; }
         try { smallFont = WatchUi.loadResource(Rez.Fonts.MetaSmall); } catch (e) { smallFont = metaFont; }
+        try { backdrop = WatchUi.loadResource(Rez.Drawables.Backdrop) as Graphics.BitmapType; } catch (e) { backdrop = null; }
         icons = [WatchUi.loadResource(Rez.Drawables.WeatherSun), WatchUi.loadResource(Rez.Drawables.WeatherCloud), WatchUi.loadResource(Rez.Drawables.WeatherRain), WatchUi.loadResource(Rez.Drawables.WeatherSnow), WatchUi.loadResource(Rez.Drawables.Bell), WatchUi.loadResource(Rez.Drawables.Sunrise), WatchUi.loadResource(Rez.Drawables.Sunset)];
         glyphs = [
             [(WatchUi.loadResource(Rez.Drawables.Hour0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour9) as Graphics.BitmapType)],
@@ -250,6 +252,8 @@ class SolarView extends WatchUi.WatchFace {
         var now = Time.now();
         var t = Gregorian.info(now, Time.FORMAT_SHORT);
         if (sleeping) { drawAlwaysOn(dc, now, t, cx, cy); return; }
+        // A faint central vignette only in wake mode; the AOD stays completely black.
+        if (backdrop != null) { try { dc.drawBitmap(cx - 180, cy - 122, backdrop); } catch (e) {} }
         try { refreshData(now); } catch (e) {}
         dc.setPenWidth(1);
         for (var i = 0; i < ticks.size(); i++) {

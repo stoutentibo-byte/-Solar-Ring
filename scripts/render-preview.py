@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Draw a faithful design preview using project assets and sample data, not a Garmin simulator capture."""
+from pathlib import Path
+from PIL import Image,ImageDraw
+import math,re,argparse
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--notifications',default='17');args=parser.parse_args()
+P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=3;W=454;CX=CY=227;R=454*.475
+im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
+def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
+def pt(a,r):q=math.radians(a);return (CX+r*math.cos(q),CY+r*math.sin(q))
+def arc(a,b,c,width=4):
+ if b<=a:return
+ draw.arc(tuple(round(v*S) for v in (CX-R,CY-R,CX+R,CY+R)),a,b,fill=c,width=round(width*S))
+def paste(name,x,y):
+ p=Image.open(D/(name+'.png')).convert('RGBA');p=p.resize((p.width*S,p.height*S),Image.Resampling.LANCZOS);im.paste(p,(round(x*S),round(y*S)),p)
+class Font:
+ def __init__(self,name):
+  self.atlas=Image.open(P/f'fonts/{name}.png').convert('L');self.chars={};self.h=0
+  for row in (P/f'fonts/{name}.fnt').read_text().splitlines():
+   if row.startswith('common '):self.h=int(re.search(r'lineHeight=(\d+)',row)[1])
+   if row.startswith('char '):
+    kv={k:int(v) for k,v in re.findall(r'(\w+)=(-?\d+)',row)};self.chars[chr(kv['id'])]=kv
+ def width(self,s):return sum(self.chars[ch]['xadvance'] for ch in s)
+ def label(self,x,y,s,color):
+  left=x-self.width(s)/2;top=y-self.h/2
+  for ch in s:
+   v=self.chars[ch];w,h=v['width'],v['height'];mask=self.atlas.crop((v['x'],v['y'],v['x']+w,v['y']+h)).resize((w*S,h*S),Image.Resampling.LANCZOS);p=Image.new('RGB',mask.size,color);im.paste(p,(round((left+v['xoffset'])*S),round((top+v['yoffset'])*S)),mask);left+=v['xadvance']
+meta=Font('meta');small=Font('meta_small')
+def pair(center,y,name,s,c,font=meta):
+ width=font.width(s);left=center-(26+9+width)/2;paste(name,left,y-13);font.label(left+35+width/2,y,s,c)
+def blend(a,b,t):t=max(0,min(1,t));return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
+knots=[0,20,45,80,100];colors=[(179,75,84),(216,135,82),(215,191,102),(101,159,125),(132,184,147)]
+def battery(p):
+ for i in range(4):
+  if p<=knots[i+1]:return blend(colors[i],colors[i+1],(p-knots[i])/(knots[i+1]-knots[i]))
+ return colors[-1]
+def solar(m,r,s):
+ night=(69,84,117);dawn=(229,154,80);day=(232,200,111);dusk=(213,107,89);tw=min(75,(s-r)/2)
+ if tw<=0 or m<r-75 or m>s+75:return night
+ if m<r:return blend(night,dawn,(m-(r-75))/75)
+ if m<r+tw:return blend(dawn,day,(m-r)/tw)
+ if m<=s-tw:return day
+ if m<s:return blend(day,dusk,(m-(s-tw))/tw)
+ return blend(dusk,night,(m-s)/75)
+paste('Backdrop',CX-180,CY-122)
+for i in range(60):line(pt(i*6-90,R),pt(i*6-90,R-(12 if i%5==0 else 5)),(136,139,144) if i%5==0 else (54,56,59))
+arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
+for i in range(0,length,3):
+ end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
+small.label(CX,W*.10,f'{b}%',(162,165,169));meta.label(CX,W*.27,'Wed 30 Dec',(179,182,186))
+hour,minute,seconds=args.time.split(':')
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,59+i*67,151)
+paste('Second'+seconds[0],340,262);paste('Second'+seconds[1],359,262)
+pair(CX-62,W*.71,'WeatherRain',args.temperature,(179,182,186));pair(CX+62,W*.71,'Bell',args.notifications,(179,182,186))
+arc(55,125,(66,74,85));rise=525;setting=1000
+for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
+pair(CX,W*.90,'Sunrise','08:45',(162,165,169),small);dot=pt(125-70*((int(hour)+12)*60+int(minute))/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
+result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS);result.save(args.output)

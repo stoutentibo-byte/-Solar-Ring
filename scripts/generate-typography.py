@@ -111,3 +111,16 @@ for name in ['WeatherSun','Bell']:
   if name=='Sunrise': line([(10,7),(13,4),(16,7)],1.5)
   else: line([(10,7),(13,10),(16,7)],1.5)
  im.resize((26,26),Image.Resampling.LANCZOS).save(p/(name+'.png'))
+
+# Apply the final v2.4 cool silver-to-graphite gradient to every digit's lit bounds.
+for typ in ['Hour','Minute','Second']:
+    for i in range(10):
+        path=p/f'{typ}{i}.png'; a=np.array(Image.open(path).convert('RGBA'));h,w,_=a.shape;mask=a[:,:,3]
+        ys=np.flatnonzero(np.any(mask>127,axis=1));lo,hi=ys[0],ys[-1];t=np.clip((np.arange(h)-lo)/(hi-lo),0,1)
+        top=np.array([244,246,249]);bottom=np.array([118,128,142]) if typ=='Minute' else (np.array([139,149,162]) if typ=='Hour' else np.array([162,170,182]));mid=np.array([196,204,215]);cf=np.empty((h,3))
+        for y,v in enumerate(t):
+            cf[y]=top+(mid-top)*(v/.48) if v<=.48 else mid+(bottom-mid)*((v-.48)/.52)
+        a[:,:,:3]=np.round(cf[:,None,:]).astype('uint8');a[:,:,3]=mask;Image.fromarray(a,'RGBA').save(path)
+# Vignette is small and drawn only during active mode; leave the AOD all black.
+w,h=360,244;y,x=np.mgrid[0:h,0:w];xn=(x-(w-1)/2)/(w/2);yn=(y-(h-1)/2)/(h/2);r=np.sqrt(xn*xn+yn*yn);strength=np.square(np.clip(1-r,0,1))**0.72
+peak=np.array([17,22,29]);a=np.round(strength[:,:,None]*peak[None,None,:]).astype('uint8');Image.fromarray(a,'RGB').save(p/'Backdrop.png')
