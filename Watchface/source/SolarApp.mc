@@ -30,7 +30,21 @@ class SolarView extends WatchUi.WatchFace {
     var lastMinute = -1;
     var lastWeatherMinute = -1;
     var lastWeatherDay = -1;
-    var battery = 0;
+    var lastSolarDay = -1;
+    var lastZone = null;
+    var lastDst = null;
+    var lastTemperatureUnits = null;
+    var lastSolarLat = null;
+    var lastSolarLon = null;
+    var lastTemperatureMinute = -1;
+    var batteryLabel = "--%";
+    var dateLabel = "";
+    var notificationLabel = "";
+    var nextSolarLabel = null;
+    var nextSolarIcon = 5;
+    var solarDot as Lang.Array<Lang.Numeric> or Null = null;
+    var displayRadius = 0.0;
+    var battery = -1;
     var notificationCount = 0;
     var temperatureLabel = null;
     var weatherIcon = 1;
@@ -52,7 +66,12 @@ class SolarView extends WatchUi.WatchFace {
 
     function initialize() { WatchFace.initialize(); }
     function onEnterSleep() { sleeping = true; }
-    function onExitSleep() { sleeping = false; lastMinute = -1; WatchUi.requestUpdate(); }
+    function onExitSleep() {
+        sleeping = false;
+        // A gesture refreshes notification/settings data, but does not force weather/GPS reads.
+        lastMinute = -1;
+        WatchUi.requestUpdate();
+    }
 
     function blend(c1, c2, amount) as Lang.Number {
         var a = (amount < 0 ? 0.0 : (amount > 1 ? 1.0 : amount)).toFloat();
@@ -89,7 +108,6 @@ class SolarView extends WatchUi.WatchFace {
         // Equal native arc endpoints draw a complete circle, not an empty arc.
         if (b.toNumber() <= a.toNumber()) { return; }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(5);
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, angleForDc(a.toNumber()), angleForDc(b.toNumber()));
     }
     function label(dc, x, y, font, s, col) {
@@ -150,6 +168,8 @@ class SolarView extends WatchUi.WatchFace {
         var w = dc.getWidth();
         // Independent seconds/minute tick radius, nearly touching the usable screen edge.
         var r = w * 0.494;
+        displayRadius = w * 0.475;
+        lastMinute = -1;
         var cx = w / 2;
         var cy = dc.getHeight() / 2;
         for (var i = 0; i < 60; i++) {
@@ -175,48 +195,109 @@ class SolarView extends WatchUi.WatchFace {
         if (condition == Weather.CONDITION_SNOW || condition == Weather.CONDITION_LIGHT_SNOW || condition == Weather.CONDITION_HEAVY_SNOW || condition == Weather.CONDITION_FLURRIES || condition == Weather.CONDITION_SLEET || condition == Weather.CONDITION_WINTRY_MIX || condition == Weather.CONDITION_ICE_SNOW) { return 3; }
         return 1;
     }
-    function refreshData(now) {
-        var minuteKey = (now.value() / 60).toNumber();
-        var date = Gregorian.info(now, Time.FORMAT_SHORT);
-        var dayKey = date.year * 10000 + date.month * 100 + date.day;
-        if (minuteKey != lastMinute) {
-            lastMinute = minuteKey;
-            var settings = System.getDeviceSettings();
-            is24Hour = settings.is24Hour;
-            var currentBattery = System.getSystemStats().battery;
-            if (currentBattery != battery || batterySegments.size() == 0) {
-                battery = currentBattery;
-                makeBatterySegments(battery);
-            }
-            if (settings has :notificationCount) { notificationCount = settings.notificationCount; }
+    function refreshSolar(now, date, location as Position.Location or Null, dayKey) {
+        if (location == null) { return; }
+        var coords = (location as Position.Location).toDegrees();
+        // Roughly kilometre-scale sensitivity: refresh on a real move, date or zone change.
+        if (lastSolarDay == dayKey && lastSolarLat != null && lastSolarLon != null &&
+            Math.abs(coords[0] - lastSolarLat) < 0.01 && Math.abs(coords[1] - lastSolarLon) < 0.01) { return; }
+
+        // Query around local noon, avoiding a date-change ambiguity close to midnight.
+        var noon = now.add(new Time.Duration((12-date.hour)*3600-date.min*60-date.sec));
+        var newRise = Weather.getSunrise(location, noon);
+        var newSet = Weather.getSunset(location, noon);
+        var nextRise = Weather.getSunrise(location, noon.add(new Time.Duration(86400)));
+        sunrise = newRise;
+        sunset = newSet;
+        tomorrowSunrise = nextRise;
+        solarSegments = [];
+        if (newRise != null && newSet != null && minutes(newRise) < minutes(newSet)) {
+            makeSolarSegments(minutes(newRise), minutes(newSet));
         }
-        var interval = sunrise == null && sunset == null ? 1 : 15;
-        if (lastWeatherDay == dayKey && lastWeatherMinute >= 0 && minuteKey >= lastWeatherMinute && minuteKey - lastWeatherMinute < interval) { return; }
+        // Polar-day/night null results are valid. Do not retry every minute.
+        lastSolarLat = coords[0];
+        lastSolarLon = coords[1];
+        lastSolarDay = dayKey;
+    }
+    function refreshWeather(now, date, minuteKey, dayKey, settings) {
+        var interval = temperatureLabel == null || cachedLocation == null ? 5 : 15;
+        if (lastWeatherDay == dayKey && lastWeatherMinute >= 0 &&
+            minuteKey >= lastWeatherMinute && minuteKey-lastWeatherMinute < interval) { return; }
         lastWeatherMinute = minuteKey;
         lastWeatherDay = dayKey;
         var weather = null;
         try {
             weather = Weather.getCurrentConditions();
-            if (weather != null) {
-                var temperature = weather.temperature;
-                if (temperature != null) {
-                    if (System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE) { temperature = temperature * 9.0 / 5 + 32; }
+            if (weather != null && weather.temperature != null) {
+                var observation = weather.observationTime;
+                // Never keep showing a temperature from hours ago as current.
+                if (observation == null || (now.value()-observation.value() <= 10800 &&
+                    now.value()-observation.value() >= -300)) {
+                    var temperature = weather.temperature;
+                    if (settings.temperatureUnits == System.UNIT_STATUTE) { temperature = temperature * 9.0 / 5 + 32; }
                     temperatureLabel = Math.round(temperature).format("%d") + "°";
                     weatherIcon = weatherSymbol(weather.condition);
+                    lastTemperatureMinute = observation == null ? minuteKey : (observation.value()/60).toNumber();
+                } else {
+                    temperatureLabel = null;
                 }
             }
         } catch (e) {}
-        // Solar data is independent of the temperature. A missing weather fix is not fatal.
+        if (lastTemperatureMinute < 0 || minuteKey-lastTemperatureMinute > 180 ||
+            minuteKey-lastTemperatureMinute < -5) { temperatureLabel = null; }
+        // Solar data is independent of temperature; no active GPS or network calls.
+        try { refreshSolar(now, date, getSolarLocation(weather), dayKey); } catch (e) {}
+    }
+    function refreshData(now, t, cx, cy) {
+        var minuteKey = (now.value() / 60).toNumber();
+        if (minuteKey == lastMinute) { return; }
+        var dayKey = t.year * 10000 + t.month * 100 + t.day;
+        var settings = System.getDeviceSettings();
+        var clock = System.getClockTime();
+        var zone = clock.timeZoneOffset;
+        if (lastZone != zone || lastDst != clock.dst || (lastMinute >= 0 && minuteKey < lastMinute)) {
+            lastWeatherMinute = -1;
+            lastSolarDay = -1;
+            lastZone = zone;
+            lastDst = clock.dst;
+        }
+        is24Hour = settings.is24Hour;
+        if (lastTemperatureUnits != settings.temperatureUnits) {
+            lastTemperatureUnits = settings.temperatureUnits;
+            lastWeatherMinute = -1;
+            temperatureLabel = null;
+        }
+        // Round once: tiny fractional battery fluctuations must not rebuild the arc.
         try {
-            var location = getSolarLocation(weather);
-            if (location != null) {
-                sunrise = Weather.getSunrise(location, now);
-                sunset = Weather.getSunset(location, now);
-                tomorrowSunrise = Weather.getSunrise(location, now.add(new Time.Duration(86400)));
-                solarSegments = [];
-                if (sunrise != null && sunset != null) { makeSolarSegments(minutes(sunrise), minutes(sunset)); }
+            var currentBattery = Math.round(System.getSystemStats().battery).toNumber();
+            currentBattery = currentBattery < 0 ? 0 : (currentBattery > 100 ? 100 : currentBattery);
+            if (currentBattery != battery) {
+                battery = currentBattery;
+                makeBatterySegments(battery);
+                batteryLabel = battery.format("%d") + "%";
             }
         } catch (e) {}
+        notificationCount = 0;
+        if (settings has :notificationCount && settings.notificationCount != null) {
+            notificationCount = settings.notificationCount;
+        }
+        notificationLabel = notificationCount.toString();
+        dateLabel = weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1];
+
+        // Drop yesterday's schedules before trying the new date or time zone.
+        if (lastSolarDay != dayKey) {
+            sunrise = null; sunset = null; tomorrowSunrise = null;
+            if (solarSegments.size() != 0) { solarSegments = []; }
+        }
+        refreshWeather(now, t, minuteKey, dayKey, settings);
+        var next = null;
+        nextSolarIcon = 5;
+        if (sunrise != null && now.value() < sunrise.value()) { next = sunrise; }
+        else if (sunset != null && now.value() < sunset.value()) { next = sunset; nextSolarIcon = 6; }
+        else if (tomorrowSunrise != null && now.value() < tomorrowSunrise.value()) { next = tomorrowSunrise; }
+        nextSolarLabel = next == null ? null : fmt(next);
+        solarDot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, displayRadius, cx, cy);
+        lastMinute = minuteKey;
     }
     function ensureFonts() {
         if (fontsReady) { return; }
@@ -226,10 +307,11 @@ class SolarView extends WatchUi.WatchFace {
     }
     function drawClock(dc, t) {
         var hour = clockHour(t.hour);
-        var digits = [(hour / 10).toNumber(), hour % 10, (t.min / 10).toNumber(), t.min % 10];
+        var hourTens = (hour / 10).toNumber();
+        var minTens = (t.min / 10).toNumber();
         // Only four large, currently visible digit resources remain referenced.
         for (var k = 0; k < 4; k++) {
-            var value = digits[k];
+            var value = k == 0 ? hourTens : (k == 1 ? hour % 10 : (k == 2 ? minTens : t.min % 10));
             if (slotValues[k] != value || slotBitmaps[k] == null) {
                 slotBitmaps[k] = null;
                 slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
@@ -238,9 +320,9 @@ class SolarView extends WatchUi.WatchFace {
             dc.drawBitmap(59 + k * 67, 151, slotBitmaps[k] as Graphics.BitmapType);
         }
         // Small seconds are cached on first use; no repeated resource allocation per second.
-        var secDigits = [(t.sec / 10).toNumber(), t.sec % 10];
+        var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
-            var sd = secDigits[j];
+            var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
             dc.drawBitmap(340+19*j, 262, secondsBitmaps[sd] as Graphics.BitmapType);
         }
@@ -268,7 +350,7 @@ class SolarView extends WatchUi.WatchFace {
             infoPair(dc, hasNotifications ? cx - 62 : cx, y, weatherIcon, temperatureLabel, metaFont, 0xb3b6ba);
         }
         if (hasNotifications) {
-            infoPair(dc, temperatureLabel != null ? cx + 62 : cx, y, 4, notificationCount.toString(), metaFont, 0xb3b6ba);
+            infoPair(dc, temperatureLabel != null ? cx + 62 : cx, y, 4, notificationLabel, metaFont, 0xb3b6ba);
         }
     }
     function drawAlwaysOn(dc, now, t, cx, cy) {
@@ -276,7 +358,7 @@ class SolarView extends WatchUi.WatchFace {
         // Alternate between non-overlapping positions to avoid persistent lit pixels.
         var y = cy + (t.min % 2 == 0 ? -42 : 42);
         is24Hour = System.getDeviceSettings().is24Hour;
-        label(dc, cx, y, Graphics.FONT_XTINY, fmt(now), 0x777777);
+        label(dc, cx, y, Graphics.FONT_XTINY, clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d"), 0x777777);
     }
     function onUpdate(dc) {
         try { render(dc); } catch (e) {
@@ -284,6 +366,11 @@ class SolarView extends WatchUi.WatchFace {
             // Show a compact fallback and a diagnostic phase for the next screenshot.
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK); dc.clear();
             var t = Time.now();
+            if (sleeping) {
+                // A fallback must keep AMOLED sleep dim and minute-only too.
+                label(dc, dc.getWidth()/2, dc.getHeight()/2 + ((t.value()/60).toNumber()%2 == 0 ? -42 : 42), Graphics.FONT_XTINY, fmt(t), 0x555555);
+                return;
+            }
             label(dc, dc.getWidth()/2, dc.getHeight()/2, Graphics.FONT_NUMBER_MILD, fmt(t), 0xdddddd);
             label(dc, dc.getWidth()/2, dc.getHeight()*0.72, Graphics.FONT_XTINY, "SR " + stage, 0x888888);
         }
@@ -303,14 +390,22 @@ class SolarView extends WatchUi.WatchFace {
         // A faint central vignette only in wake mode; the AOD stays completely black.
         try { drawBackdrop(dc,cx,cy); } catch (e) {}
         stage = "DATA";
-        try { refreshData(now); } catch (e) {}
+        try { refreshData(now, t, cx, cy); } catch (e) {}
         stage = "RINGS";
         dc.setPenWidth(1);
+        // Batch tick colours rather than resetting graphics state sixty times.
+        dc.setColor(0x36383b, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < ticks.size(); i++) {
+            if (i % 5 == 0) { continue; }
             var line = ticks[i];
-            dc.setColor(i % 5 == 0 ? 0x888b90 : 0x36383b, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(line[0], line[1], line[2], line[3]);
         }
+        dc.setColor(0x888b90, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < ticks.size(); i += 5) {
+            var line = ticks[i];
+            dc.drawLine(line[0], line[1], line[2], line[3]);
+        }
+        dc.setPenWidth(5);
         arc(dc, 235, 305, r, cx, cy, 0x48484b);
         for (var a = 0; a < batterySegments.size(); a++) {
             var bs = batterySegments[a];
@@ -319,29 +414,25 @@ class SolarView extends WatchUi.WatchFace {
         stage = "FONT";
         ensureFonts();
         try {
-            label(dc, cx, h * 0.10, smallFont, battery.format("%d") + "%", 0xa2a5a9);
-            label(dc, cx, h * 0.27, metaFont, weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
+            label(dc, cx, h * 0.10, smallFont, batteryLabel, 0xa2a5a9);
+            label(dc, cx, h * 0.27, metaFont, dateLabel, 0xb3b6ba);
         } catch (e) {}
         stage = "DIGITS";
         drawClock(dc, t);
         stage = "ICONS";
         try { drawInfo(dc, cx, h); } catch (e) {}
         stage = "SOLAR";
+        dc.setPenWidth(5);
         arc(dc, 55, 125, r, cx, cy, 0x424a55);
         for (var j = 0; j < solarSegments.size(); j++) {
             var segment = solarSegments[j];
             arc(dc, segment[0], segment[1], r, cx, cy, segment[2]);
         }
-        var next = null;
-        var nextIcon = 5;
-        if (sunrise != null && sunset != null) {
-            if (now.value() < sunrise.value()) { next = sunrise; }
-            else if (now.value() < sunset.value()) { next = sunset; nextIcon = 6; }
-            else { next = tomorrowSunrise; }
+        if (nextSolarLabel != null) { try { infoPair(dc, cx, h * 0.90, nextSolarIcon, nextSolarLabel, smallFont, 0xa2a5a9); } catch (e) {} }
+        if (solarDot != null) {
+            dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
+            var dot = solarDot as Lang.Array<Lang.Numeric>;
+            dc.fillCircle(dot[0], dot[1], 4);
         }
-        if (next != null) { try { infoPair(dc, cx, h * 0.90, nextIcon, fmt(next), smallFont, 0xa2a5a9); } catch (e) {} }
-        var dot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, r, cx, cy);
-        dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(dot[0], dot[1], 4);
     }
 }

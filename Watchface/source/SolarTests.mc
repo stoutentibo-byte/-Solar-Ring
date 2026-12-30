@@ -1,0 +1,53 @@
+using Toybox.Test;
+using Toybox.Lang;
+using Toybox.Weather;
+
+// Compiled only into the Garmin test build. Run with monkeydo -t on the FR965 simulator.
+(:test)
+function batteryArcBounds(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    v.makeBatterySegments(0);
+    Test.assertEqual(0, v.batterySegments.size());
+    v.makeBatterySegments(100);
+    Test.assert(v.batterySegments.size() > 0);
+    Test.assertEqual(235, v.batterySegments[0][0]);
+    Test.assertEqual(305, v.batterySegments[v.batterySegments.size()-1][1]);
+    for (var i = 0; i < v.batterySegments.size(); i++) {
+        Test.assert(v.batterySegments[i][1] > v.batterySegments[i][0]);
+    }
+    Test.assertEqual(0xc05761, v.batteryColor(0));
+    Test.assertEqual(0x93c49f, v.batteryColor(100));
+    return true;
+}
+
+(:test)
+function solarArcContinuity(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    // Short Bergen winter day; transition bands must not overlap or create gaps.
+    v.makeSolarSegments(565, 930);
+    Test.assertEqual(55, v.solarSegments[0][0]);
+    Test.assertEqual(125, v.solarSegments[v.solarSegments.size()-1][1]);
+    for (var i = 1; i < v.solarSegments.size(); i++) {
+        Test.assertEqual(v.solarSegments[i-1][1], v.solarSegments[i][0]);
+    }
+    Test.assertEqual(0x52658b, v.solarColor(0, 565, 930));
+    Test.assertEqual(0xeda85c, v.solarColor(565, 565, 930));
+    Test.assertEqual(0xdf7b67, v.solarColor(930, 565, 930));
+    Test.assertEqual(0x52658b, v.solarColor(720, 720, 720));
+    return true;
+}
+
+(:test)
+function clockAndWeatherCases(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    v.is24Hour = true;
+    Test.assertEqual(0, v.clockHour(0));
+    Test.assertEqual(23, v.clockHour(23));
+    v.is24Hour = false;
+    Test.assertEqual(12, v.clockHour(0));
+    Test.assertEqual(12, v.clockHour(12));
+    Test.assertEqual(1, v.clockHour(13));
+    Test.assertEqual(2, v.weatherSymbol(Weather.CONDITION_DRIZZLE));
+    Test.assertEqual(3, v.weatherSymbol(Weather.CONDITION_SNOW));
+    return true;
+}
