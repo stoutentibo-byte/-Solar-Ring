@@ -6,7 +6,7 @@ Target: `fr965` (Forerunner 965, 454 × 454 AMOLED). Existing artwork and layout
 
 1. Install [Garmin SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in with the owner's Garmin account and install SDK 9.3.1 and Forerunner 965 device files (and fonts). No physical watch connection is required. On an authorized Linux build host, `bash scripts/install-sdk.sh /path/to/sdk` can install the compiler alone; it does not install device profiles.
 2. Save the RSA 4096 PKCS#8 DER developer signing key privately and use that same key for each beta update. Never put it in Git, a public artifact or a chat transcript. The CI smoke key is disposable and must not sign a release.
-3. Set `CIQ_SDK` to the SDK root and `CIQ_KEY` to the private signing key's absolute path. From the repository root:
+3. Install 7-Zip (`7z`, `7zz` or `7zr` on PATH) for release archive verification. Set `CIQ_SDK` to the SDK root and `CIQ_KEY` to the private signing key's absolute path. From the repository root:
 
 ```sh
 bash scripts/build.sh smoke   # generic compile: not a device test
@@ -16,7 +16,7 @@ bash scripts/build.sh export  # signed store IQ; must build for FR965 first
 
 Linux simulator requires the installed profile, fonts, supported graphical environment and native libraries. Run `"$CIQ_SDK/bin/connectiq"`, then `"$CIQ_SDK/bin/monkeydo" Watchface/bin/SolarRing.prg fr965`.
 
-## Verification checklist (not yet verified on the target)
+## Verification checklist (FR965 compile successful; runtime checks pending)
 
 - Normal display: portrait 454 × 454, digits unobstructed, seconds tick, date and notification count, battery levels 0/15/30/60/100, all ring colors, next sunrise/sunset and no-weather fallback.
 - Simulate 00:00 and 12:00 in both 24-/12-hour modes; sunset, after sunset, midnight and unavailable location/polar conditions. Test stale weather and notification count zero.
@@ -25,7 +25,7 @@ Linux simulator requires the installed profile, fonts, supported graphical envir
 
 ## Private beta installation on iPhone
 
-After successful target build, simulator checks and signed package export, use the [Garmin Connect IQ developer dashboard](https://apps.garmin.com/developer) with the same Garmin account used by the paired iPhone. Choose beta/in-development distribution rather than public release. Upload `SolarRing.iq`, fill required listing metadata and provide the private beta download link. Open the link on iPhone and install/sync with the Forerunner 965 using Connect IQ/Garmin Connect. The `.iq` file itself is a store package, not an iPhone sideload file. No public submission is authorized by this beta workflow.
+A successful target build and signed package export are prerequisites. With the simulator unavailable on the build host, a private beta can be used for the first runtime test on the watch. Use the [Garmin Connect IQ developer dashboard](https://apps.garmin.com/developer) with the same Garmin account used by the paired iPhone. Choose beta/in-development distribution rather than public release. Upload `SolarRing.iq`, fill required listing metadata and provide the private beta download link. Open the link on iPhone and install/sync with the Forerunner 965 using Connect IQ/Garmin Connect. The `.iq` file itself is a store package, not an iPhone sideload file. No public submission is authorized by this beta workflow.
 
 ## CI and release signing
 

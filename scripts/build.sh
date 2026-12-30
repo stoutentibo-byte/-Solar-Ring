@@ -27,7 +27,17 @@ case "$mode" in
     bash "$root/scripts/build.sh" device
     "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -e -r -w -o bin/SolarRing.iq -y "$CIQ_KEY"
     test -s bin/SolarRing.iq
-    unzip -t bin/SolarRing.iq
+    # Garmin SDK exports .iq as a 7-Zip archive (not necessarily ZIP).
+    if command -v 7zz >/dev/null 2>&1; then
+      7zz t bin/SolarRing.iq
+    elif command -v 7z >/dev/null 2>&1; then
+      7z t bin/SolarRing.iq
+    elif command -v 7zr >/dev/null 2>&1; then
+      7zr t bin/SolarRing.iq
+    else
+      echo 'Install 7-Zip to validate the exported IQ archive.' >&2
+      exit 1
+    fi
     ;;
   *) echo 'Usage: build.sh [smoke|device|export]' >&2; exit 2;;
 esac
