@@ -16,9 +16,9 @@ bash scripts/build.sh export  # signed store IQ; must build for FR965 first
 
 Linux simulator requires the installed profile, fonts, supported graphical environment and native libraries. Run `"$CIQ_SDK/bin/connectiq"`, then `"$CIQ_SDK/bin/monkeydo" Watchface/bin/SolarRing.prg fr965`.
 
-## Verification checklist (first beta runs on FR965; v2 runtime checks pending)
+## Verification checklist (first beta runs on FR965; v2.1 runtime checks pending)
 
-- V2: rounded digits, slimmer battery/date labels, compact weather/notification icons, four-colour solar ring. The Positioning permission is required for cached Garmin weather location; the app reads existing fixes, saves only the last position on the watch, and does not start GPS or transmit coordinates. Missing solar data hides the sunrise/sunset placeholder.
+- V2: rounded digits, slimmer battery/date labels, compact weather/notification icons, four-colour solar ring. The Positioning permission is required for cached Garmin weather location; the app reads existing fixes, caches the latest location in memory, and does not start GPS or transmit coordinates. V2.1 eliminates dynamic vector fonts in favor of a small static Open Sans bitmap font (license in licenses/), simplifies the location lookup to avoid runtime failures, and smoothly interpolates solar and battery colours. Restart the watch after updating graphical resources. Missing solar data hides the sunrise/sunset placeholder.
 - Normal display: portrait 454 × 454, digits unobstructed, seconds tick, date and notification count, battery levels 0/15/30/60/100, all ring colors, next sunrise/sunset and no-weather fallback.
 - Simulate 00:00 and 12:00 in both 24-/12-hour modes; sunset, after sunset, midnight and unavailable location/polar conditions. Test stale weather and notification count zero.
 - Check memory and check for resource load failure on the device; use the simulator's AMOLED burn-in / low-power tools. In sleep mode only dim minute-resolution text renders, alternating position; no weather polling or per-second updates. Check return to normal display on gesture.
