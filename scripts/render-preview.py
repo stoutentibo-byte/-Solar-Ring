@@ -8,7 +8,7 @@ P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=3;
 im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
 def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
 def pt(a,r):q=math.radians(a);return (CX+r*math.cos(q),CY+r*math.sin(q))
-def arc(a,b,c,width=4):
+def arc(a,b,c,width=5):
  if b<=a:return
  draw.arc(tuple(round(v*S) for v in (CX-R,CY-R,CX+R,CY+R)),a,b,fill=c,width=round(width*S))
 def paste(name,x,y):
@@ -29,13 +29,13 @@ meta=Font('meta');small=Font('meta_small')
 def pair(center,y,name,s,c,font=meta):
  width=font.width(s);left=center-(26+9+width)/2;paste(name,left,y-13);font.label(left+35+width/2,y,s,c)
 def blend(a,b,t):t=max(0,min(1,t));return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
-knots=[0,20,45,80,100];colors=[(179,75,84),(216,135,82),(215,191,102),(101,159,125),(132,184,147)]
+knots=[0,20,45,80,100];colors=[(192,87,97),(224,150,94),(224,201,114),(117,173,137),(147,196,159)]
 def battery(p):
  for i in range(4):
   if p<=knots[i+1]:return blend(colors[i],colors[i+1],(p-knots[i])/(knots[i+1]-knots[i]))
  return colors[-1]
 def solar(m,r,s):
- night=(69,84,117);dawn=(229,154,80);day=(232,200,111);dusk=(213,107,89);tw=min(75,(s-r)/2)
+ night=(82,101,139);dawn=(237,168,92);day=(239,209,124);dusk=(223,123,103);tw=min(75,(s-r)/2)
  if tw<=0 or m<r-75 or m>s+75:return night
  if m<r:return blend(night,dawn,(m-(r-75))/75)
  if m<r+tw:return blend(dawn,day,(m-r)/tw)

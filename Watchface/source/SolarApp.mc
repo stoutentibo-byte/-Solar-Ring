@@ -52,10 +52,10 @@ class SolarView extends WatchUi.WatchFace {
         return (red << 16) | (green << 8) | blue;
     }
     function batteryColor(b) as Lang.Number {
-        if (b <= 20) { return blend(0xb34b54, 0xd88752, b/20.0); }
-        if (b <= 45) { return blend(0xd88752, 0xd7bf66, (b-20)/25.0); }
-        if (b <= 80) { return blend(0xd7bf66, 0x659f7d, (b-45)/35.0); }
-        return blend(0x659f7d, 0x84b893, (b-80)/20.0);
+        if (b <= 20) { return blend(0xc05761, 0xe0965e, b/20.0); }
+        if (b <= 45) { return blend(0xe0965e, 0xe0c972, (b-20)/25.0); }
+        if (b <= 80) { return blend(0xe0c972, 0x75ad89, (b-45)/35.0); }
+        return blend(0x75ad89, 0x93c49f, (b-80)/20.0);
     }
     function makeBatterySegments(b) {
         batterySegments = [];
@@ -79,7 +79,7 @@ class SolarView extends WatchUi.WatchFace {
         // Equal native arc endpoints draw a complete circle, not an empty arc.
         if (b.toNumber() <= a.toNumber()) { return; }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(4);
+        dc.setPenWidth(5);
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, angleForDc(a.toNumber()), angleForDc(b.toNumber()));
     }
     function label(dc, x, y, font, s, col) {
@@ -99,10 +99,10 @@ class SolarView extends WatchUi.WatchFace {
         return clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d");
     }
     function solarColor(m, rise, set) as Lang.Number {
-        var night = 0x455475;
-        var dawn = 0xe59a50;
-        var daylight = 0xe8c86f;
-        var dusk = 0xd56b59;
+        var night = 0x52658b;
+        var dawn = 0xeda85c;
+        var daylight = 0xefd17c;
+        var dusk = 0xdf7b67;
         // Limit twilight on very short winter days so dawn and dusk never overlap.
         var twilight = (set-rise)/2.0 < 75 ? (set-rise)/2.0 : 75.0;
         if (twilight <= 0) { return night; }
