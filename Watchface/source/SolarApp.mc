@@ -17,7 +17,15 @@ class SolarApp extends Application.AppBase {
 
 class SolarView extends WatchUi.WatchFace {
     var sleeping = false;
-    var glyphs as Lang.Array<Lang.Array<Graphics.BitmapType>> = [];
+    // IDs are cheap; don't allocate all 30 full-size glyphs at startup.
+    var glyphIds as Lang.Array<Lang.Array<Lang.ResourceId>> = [
+        [Rez.Drawables.Hour0, Rez.Drawables.Hour1, Rez.Drawables.Hour2, Rez.Drawables.Hour3, Rez.Drawables.Hour4, Rez.Drawables.Hour5, Rez.Drawables.Hour6, Rez.Drawables.Hour7, Rez.Drawables.Hour8, Rez.Drawables.Hour9],
+        [Rez.Drawables.Minute0, Rez.Drawables.Minute1, Rez.Drawables.Minute2, Rez.Drawables.Minute3, Rez.Drawables.Minute4, Rez.Drawables.Minute5, Rez.Drawables.Minute6, Rez.Drawables.Minute7, Rez.Drawables.Minute8, Rez.Drawables.Minute9],
+        [Rez.Drawables.Second0, Rez.Drawables.Second1, Rez.Drawables.Second2, Rez.Drawables.Second3, Rez.Drawables.Second4, Rez.Drawables.Second5, Rez.Drawables.Second6, Rez.Drawables.Second7, Rez.Drawables.Second8, Rez.Drawables.Second9]
+    ];
+    var slotBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null, null, null, null];
+    var slotValues as Lang.Array<Lang.Number> = [-1, -1, -1, -1];
+    var secondsBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null,null,null,null];
     var ticks as Lang.Array<Lang.Array<Lang.Numeric>> = [];
     var lastMinute = -1;
     var lastWeatherMinute = -1;
@@ -26,10 +34,12 @@ class SolarView extends WatchUi.WatchFace {
     var notificationCount = 0;
     var temperatureLabel = null;
     var weatherIcon = 1;
-    var icons as Lang.Array<Graphics.BitmapType> = [];
+    var iconIds as Lang.Array<Lang.ResourceId> = [Rez.Drawables.WeatherSun, Rez.Drawables.WeatherCloud, Rez.Drawables.WeatherRain, Rez.Drawables.WeatherSnow, Rez.Drawables.Bell, Rez.Drawables.Sunrise, Rez.Drawables.Sunset];
+    var icons as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null];
     var metaFont = Graphics.FONT_XTINY;
     var smallFont = Graphics.FONT_XTINY;
-    var backdrop as Graphics.BitmapType or Null = null;
+    var fontsReady = false;
+    var stage = "START";
     var cachedLocation as Position.Location or Null = null;
     var batterySegments as Lang.Array<Lang.Array<Lang.Number>> = [];
     var weekdays as Lang.Array<Lang.String> = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -130,16 +140,12 @@ class SolarView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc) {
-        // Static, small bitmap font; no dynamic vector font allocations in the watch face.
-        try { metaFont = WatchUi.loadResource(Rez.Fonts.Meta); } catch (e) { metaFont = Graphics.FONT_XTINY; }
-        try { smallFont = WatchUi.loadResource(Rez.Fonts.MetaSmall); } catch (e) { smallFont = metaFont; }
-        try { backdrop = WatchUi.loadResource(Rez.Drawables.Backdrop) as Graphics.BitmapType; } catch (e) { backdrop = null; }
-        icons = [WatchUi.loadResource(Rez.Drawables.WeatherSun), WatchUi.loadResource(Rez.Drawables.WeatherCloud), WatchUi.loadResource(Rez.Drawables.WeatherRain), WatchUi.loadResource(Rez.Drawables.WeatherSnow), WatchUi.loadResource(Rez.Drawables.Bell), WatchUi.loadResource(Rez.Drawables.Sunrise), WatchUi.loadResource(Rez.Drawables.Sunset)];
-        glyphs = [
-            [(WatchUi.loadResource(Rez.Drawables.Hour0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Hour9) as Graphics.BitmapType)],
-            [(WatchUi.loadResource(Rez.Drawables.Minute0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Minute9) as Graphics.BitmapType)],
-            [(WatchUi.loadResource(Rez.Drawables.Second0) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second1) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second2) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second3) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second4) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second5) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second6) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second7) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second8) as Graphics.BitmapType), (WatchUi.loadResource(Rez.Drawables.Second9) as Graphics.BitmapType)]
-        ];
+        // A lightweight layout: defer all bitmap and font loading until rendering needs it.
+        slotBitmaps = [null, null, null, null];
+        slotValues = [-1, -1, -1, -1];
+        secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
+        icons = [null,null,null,null,null,null,null];
+        fontsReady = false;
         ticks = [];
         var w = dc.getWidth();
         // Independent seconds/minute tick radius, nearly touching the usable screen edge.
@@ -212,18 +218,48 @@ class SolarView extends WatchUi.WatchFace {
             }
         } catch (e) {}
     }
+    function ensureFonts() {
+        if (fontsReady) { return; }
+        fontsReady = true;
+        try { metaFont = WatchUi.loadResource(Rez.Fonts.Meta); } catch (e) { metaFont = Graphics.FONT_XTINY; }
+        try { smallFont = WatchUi.loadResource(Rez.Fonts.MetaSmall); } catch (e) { smallFont = metaFont; }
+    }
     function drawClock(dc, t) {
         var hour = clockHour(t.hour);
         var digits = [(hour / 10).toNumber(), hour % 10, (t.min / 10).toNumber(), t.min % 10];
-        for (var k = 0; k < 4; k++) { dc.drawBitmap(59 + k * 67, 151, glyphs[k < 2 ? 0 : 1][digits[k]]); }
-        dc.drawBitmap(340, 262, glyphs[2][(t.sec / 10).toNumber()]);
-        dc.drawBitmap(359, 262, glyphs[2][t.sec % 10]);
+        // Only four large, currently visible digit resources remain referenced.
+        for (var k = 0; k < 4; k++) {
+            var value = digits[k];
+            if (slotValues[k] != value || slotBitmaps[k] == null) {
+                slotBitmaps[k] = null;
+                slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
+                slotValues[k] = value;
+            }
+            dc.drawBitmap(59 + k * 67, 151, slotBitmaps[k] as Graphics.BitmapType);
+        }
+        // Small seconds are cached on first use; no repeated resource allocation per second.
+        var secDigits = [(t.sec / 10).toNumber(), t.sec % 10];
+        for (var j = 0; j < 2; j++) {
+            var sd = secDigits[j];
+            if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
+            dc.drawBitmap(340+19*j, 262, secondsBitmaps[sd] as Graphics.BitmapType);
+        }
     }
     function infoPair(dc, center, y, icon, text, font, color) {
         var width = dc.getTextWidthInPixels(text, font);
         var left = center - (26 + 9 + width) / 2;
-        dc.drawBitmap(left, y - 13, icons[icon]);
+        if (icons[icon] == null) { icons[icon] = WatchUi.loadResource(iconIds[icon]) as Graphics.BitmapType; }
+        if (icons[icon] != null) { dc.drawBitmap(left, y - 13, icons[icon] as Graphics.BitmapType); }
         label(dc, left + 35 + width / 2, y, font, text, color);
+    }
+    function drawBackdrop(dc, cx, cy) {
+        // Small native ellipse layers reproduce the same subtle vignette without a large bitmap in memory.
+        dc.setColor(0x020304, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,160,108);
+        dc.setColor(0x040608, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,132,90);
+        dc.setColor(0x07090d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,104,71);
+        dc.setColor(0x0a0d12, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,76,51);
+        dc.setColor(0x0d1117, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,48,33);
+        dc.setColor(0x11161d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,20,14);
     }
     function drawInfo(dc, cx, h) {
         var y = h * 0.71;
@@ -243,6 +279,17 @@ class SolarView extends WatchUi.WatchFace {
         label(dc, cx, y, Graphics.FONT_XTINY, fmt(now), 0x777777);
     }
     function onUpdate(dc) {
+        try { render(dc); } catch (e) {
+            // A catchable graphics/data exception must not take down the clock.
+            // Show a compact fallback and a diagnostic phase for the next screenshot.
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK); dc.clear();
+            var t = Time.now();
+            label(dc, dc.getWidth()/2, dc.getHeight()/2, Graphics.FONT_NUMBER_MILD, fmt(t), 0xdddddd);
+            label(dc, dc.getWidth()/2, dc.getHeight()*0.72, Graphics.FONT_XTINY, "SR " + stage, 0x888888);
+        }
+    }
+    function render(dc) {
+        stage = "CLOCK";
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
@@ -254,8 +301,10 @@ class SolarView extends WatchUi.WatchFace {
         var t = Gregorian.info(now, Time.FORMAT_SHORT);
         if (sleeping) { drawAlwaysOn(dc, now, t, cx, cy); return; }
         // A faint central vignette only in wake mode; the AOD stays completely black.
-        if (backdrop != null) { try { dc.drawBitmap(cx - 180, cy - 122, backdrop); } catch (e) {} }
+        try { drawBackdrop(dc,cx,cy); } catch (e) {}
+        stage = "DATA";
         try { refreshData(now); } catch (e) {}
+        stage = "RINGS";
         dc.setPenWidth(1);
         for (var i = 0; i < ticks.size(); i++) {
             var line = ticks[i];
@@ -267,12 +316,17 @@ class SolarView extends WatchUi.WatchFace {
             var bs = batterySegments[a];
             arc(dc, bs[0], bs[1], r, cx, cy, bs[2]);
         }
+        stage = "FONT";
+        ensureFonts();
         try {
             label(dc, cx, h * 0.10, smallFont, battery.format("%d") + "%", 0xa2a5a9);
             label(dc, cx, h * 0.27, metaFont, weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1], 0xb3b6ba);
         } catch (e) {}
-        try { drawClock(dc, t); } catch (e) { label(dc, cx, cy, Graphics.FONT_NUMBER_MILD, fmt(now), 0xaaaaaa); }
+        stage = "DIGITS";
+        drawClock(dc, t);
+        stage = "ICONS";
         try { drawInfo(dc, cx, h); } catch (e) {}
+        stage = "SOLAR";
         arc(dc, 55, 125, r, cx, cy, 0x424a55);
         for (var j = 0; j < solarSegments.size(); j++) {
             var segment = solarSegments[j];

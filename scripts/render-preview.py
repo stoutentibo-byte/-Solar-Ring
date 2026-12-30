@@ -42,7 +42,9 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
-paste('Backdrop',CX-180,CY-122)
+# Match the native v2.7 lightweight vignette, not a loaded background bitmap.
+for rx,ry,c in [(160,108,(2,3,4)),(132,90,(4,6,8)),(104,71,(7,9,13)),(76,51,(10,13,18)),(48,33,(13,17,23)),(20,14,(17,22,29))]:
+ draw.ellipse(tuple(round(v*S) for v in (CX-rx,CY-ry,CX+rx,CY+ry)),fill=c)
 TR=454*.494
 for i in range(60):line(pt(i*6-90,TR),pt(i*6-90,TR-(12 if i%5==0 else 5)),(136,139,144) if i%5==0 else (54,56,59))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
