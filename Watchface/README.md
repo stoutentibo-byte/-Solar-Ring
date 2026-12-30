@@ -1,4 +1,32 @@
-# Solar Ring v0.3 — uncompiled source
-Forerunner 965 (454 × 454). Open monkey.jungle in VS Code with Garmin Connect IQ SDK and Monkey C extension. Generate your own developer signing key. Build and test on fr965 simulator, then export an IQ package and submit through https://apps.garmin.com/developer.
+# Solar Ring — development and beta checklist
 
-Changes: gradient bitmap digits, outline hours, filled minutes, smaller seconds, left-shifted clock, date above, temperature and notification count below, no heart rate or steps. Battery and solar arcs retained. Glyphs are an approximation, not the exact Garmin font. Weather icon is a generic placeholder; solar colors remain discrete. Date is numeric. No SDK/compiler available: API signatures (especially solar, notification count and drawing), resources, AOD compliance and seconds cadence require verification. No signed PRG or IQ package produced.
+Target: `fr965` (Forerunner 965, 454 × 454 AMOLED). Existing artwork and layout retained. The app ID remains unchanged. SDK 9.3.1 (2026-12-08) is pinned for reproducible compilation.
+
+## Build
+
+1. Install [Garmin SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in with the owner's Garmin account and install SDK 9.3.1 and Forerunner 965 device files (and fonts). No physical watch connection is required. On an authorized Linux build host, `bash scripts/install-sdk.sh /path/to/sdk` can install the compiler alone; it does not install device profiles.
+2. Save the RSA 4096 PKCS#8 DER developer signing key privately and use that same key for each beta update. Never put it in Git, a public artifact or a chat transcript. The CI smoke key is disposable and must not sign a release.
+3. Set `CIQ_SDK` to the SDK root and `CIQ_KEY` to the private signing key's absolute path. From the repository root:
+
+```sh
+bash scripts/build.sh smoke   # generic compile: not a device test
+bash scripts/build.sh device  # real FR965 PRG
+bash scripts/build.sh export  # signed store IQ; must build for FR965 first
+```
+
+Linux simulator requires the installed profile, fonts, supported graphical environment and native libraries. Run `"$CIQ_SDK/bin/connectiq"`, then `"$CIQ_SDK/bin/monkeydo" Watchface/bin/SolarRing.prg fr965`.
+
+## Verification checklist (not yet verified on the target)
+
+- Normal display: portrait 454 × 454, digits unobstructed, seconds tick, date and notification count, battery levels 0/15/30/60/100, all ring colors, next sunrise/sunset and no-weather fallback.
+- Simulate 00:00 and 12:00 in both 24-/12-hour modes; sunset, after sunset, midnight and unavailable location/polar conditions. Test stale weather and notification count zero.
+- Check memory and check for resource load failure on the device; use the simulator's AMOLED burn-in / low-power tools. In sleep mode only dim minute-resolution text renders, alternating position; no weather polling or per-second updates. Check return to normal display on gesture.
+- Actual battery endurance requires testing on the paired physical watch. Compare at least a day on the same display settings; no claim of measured battery savings based solely on code.
+
+## Private beta installation on iPhone
+
+After successful target build, simulator checks and signed package export, use the [Garmin Connect IQ developer dashboard](https://apps.garmin.com/developer) with the same Garmin account used by the paired iPhone. Choose beta/in-development distribution rather than public release. Upload `SolarRing.iq`, fill required listing metadata and provide the private beta download link. Open the link on iPhone and install/sync with the Forerunner 965 using Connect IQ/Garmin Connect. The `.iq` file itself is a store package, not an iPhone sideload file. No public submission is authorized by this beta workflow.
+
+## CI and release signing
+
+GitHub-hosted CI installs Garmin's pinned compiler, generates a throwaway key, and runs a real generic compile. The warning about a missing `fr965` profile is expected there and is not evidence of device compatibility. The optional target-export job is disabled by default; enable only on an isolated, authorized runner labelled `solar-ring-ciq` with `CIQ_SDK`/`CIQ_KEY` configured privately and the `CIQ_PRIVATE_RUNNER_READY` repository variable true. Do not register a signing-capable self-hosted runner on a public repository or expose it to PR code. Prefer the local export commands above until a private, trusted deployment configuration is available.

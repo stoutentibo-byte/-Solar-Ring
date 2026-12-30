@@ -1,28 +1,61 @@
 name: Solar Ring Build
-
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-
+    branches: [main, 'solar-ring/**']
+    paths:
+      - 'Watchface/**'
+      - 'scripts/**'
+      - '.github/workflows/main.yml'
+  pull_request:
+    paths:
+      - 'Watchface/**'
+      - 'scripts/**'
+      - '.github/workflows/main.yml'
+permissions:
+  contents: read
 jobs:
-  prepare:
+  compile-smoke:
+    name: Compile source (generic, not FR965)
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Verify project
-        working-directory: Watchface
+      - name: Install pinned Garmin SDK
+        run: bash scripts/install-sdk.sh "$RUNNER_TEMP/ciq-sdk"
+      - name: Generate disposable CI signing key
         run: |
-          ls -R
-          test -f manifest.xml
-          test -f monkey.jungle
-          java -version
+          umask 077
+          openssl genrsa -out "$RUNNER_TEMP/ciq-ci.pem" 4096
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/ciq-ci.pem" -out "$RUNNER_TEMP/ciq-ci.der" -nocrypt
+          rm -f "$RUNNER_TEMP/ciq-ci.pem"
+      - name: Compile all Monkey C code and resources
+        env:
+          CIQ_SDK: ${{ runner.temp }}/ciq-sdk
+          CIQ_KEY: ${{ runner.temp }}/ciq-ci.der
+        run: bash scripts/build.sh smoke
+      - name: Remove disposable CI signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ciq-ci.der" "$RUNNER_TEMP/ciq-ci.pem"
+  # The device profiles require the authenticated SDK Manager. A manually authorized,
+  # isolated self-hosted runner can have those files and the stable key installed privately.
+  # Do not enable this on a runner accessible to untrusted PRs or public repositories.
+  target-release:
+    name: FR965 signed IQ export (authorized runner only)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CIQ_PRIVATE_RUNNER_READY == 'true'
+    needs: compile-smoke
+    runs-on: [self-hosted, solar-ring-ciq]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify signed target package
+        run: bash scripts/build.sh export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SolarRing-FR965
+          path: Watchface/bin/SolarRing.iq
+          if-no-files-found: error

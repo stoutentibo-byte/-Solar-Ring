@@ -1,0 +1,7 @@
+Watchface/bin/
+.ciq-sdk/
+*.der
+*.pem
+*.prg
+*.iq
+*.debug.xml
