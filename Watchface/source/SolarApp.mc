@@ -17,6 +17,9 @@ class SolarApp extends Application.AppBase {
 
 class SolarView extends WatchUi.WatchFace {
     var sleeping = false;
+    var glowBitmap as Graphics.BitmapType or Null = null;
+    var glowOptions = null;
+    var glowUnavailable = false;
     // IDs are cheap; don't allocate all 30 full-size glyphs at startup.
     var glyphIds as Lang.Array<Lang.Array<Lang.ResourceId>> = [
         [Rez.Drawables.Hour0, Rez.Drawables.Hour1, Rez.Drawables.Hour2, Rez.Drawables.Hour3, Rez.Drawables.Hour4, Rez.Drawables.Hour5, Rez.Drawables.Hour6, Rez.Drawables.Hour7, Rez.Drawables.Hour8, Rez.Drawables.Hour9],
@@ -317,14 +320,14 @@ class SolarView extends WatchUi.WatchFace {
                 slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
                 slotValues[k] = value;
             }
-            dc.drawBitmap(59 + k * 67, 151, slotBitmaps[k] as Graphics.BitmapType);
+            dc.drawBitmap(84 + k * 72, 149, slotBitmaps[k] as Graphics.BitmapType);
         }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
-            dc.drawBitmap(340+19*j, 262, secondsBitmaps[sd] as Graphics.BitmapType);
+            dc.drawBitmap(384+19*j, 272, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
     function infoPair(dc, center, y, icon, text, font, color) {
@@ -335,13 +338,49 @@ class SolarView extends WatchUi.WatchFace {
         label(dc, left + 35 + width / 2, y, font, text, color);
     }
     function drawBackdrop(dc, cx, cy) {
-        // Small native ellipse layers reproduce the same subtle vignette without a large bitmap in memory.
-        dc.setColor(0x020304, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,160,108);
-        dc.setColor(0x040608, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,132,90);
-        dc.setColor(0x07090d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,104,71);
-        dc.setColor(0x0a0d12, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,76,51);
-        dc.setColor(0x0d1117, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,48,33);
-        dc.setColor(0x11161d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,20,14);
+        // 48 x 48 source uses only about 4.5 KiB at 16 bpp. Bilinear scaling
+        // avoids visible rings without holding a full-resolution framebuffer.
+        // A caught graphics/resource failure leaves the native ellipse fallback.
+        if (!glowUnavailable) {
+            try {
+                if (glowBitmap == null) {
+                    var transform = new Graphics.AffineTransform();
+                    transform.setToScale(8.083333, 7.458333);
+                    glowOptions = {:transform => transform, :filterMode => Graphics.FILTER_MODE_BILINEAR};
+                    glowBitmap = WatchUi.loadResource(Rez.Drawables.WhiteHalo) as Graphics.BitmapType;
+                }
+                dc.drawBitmap2(cx-194, cy-179, glowBitmap as Graphics.BitmapType, glowOptions);
+                return;
+            } catch (e) {
+                glowUnavailable = true;
+                glowBitmap = null;
+                glowOptions = null;
+            }
+        }
+        // Native fallback shifts the bright core beneath the minute digits.
+        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+0,cy,186,172);
+        dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+0,cy,178,164);
+        dc.setColor(0x030303, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+1,cy,170,157);
+        dc.setColor(0x040404, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+1,cy,162,149);
+        dc.setColor(0x050505, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+2,cy,154,142);
+        dc.setColor(0x060607, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+2,cy,146,134);
+        dc.setColor(0x080809, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+3,cy,137,127);
+        dc.setColor(0x0a0a0b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+4,cy,129,119);
+        dc.setColor(0x0c0c0d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+5,cy,121,112);
+        dc.setColor(0x0f0f10, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+6,cy,113,104);
+        dc.setColor(0x111213, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+8,cy,105,97);
+        dc.setColor(0x141516, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+9,cy,97,90);
+        dc.setColor(0x171819, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+11,cy,89,82);
+        dc.setColor(0x1b1c1e, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+12,cy,81,75);
+        dc.setColor(0x202123, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+14,cy,73,67);
+        dc.setColor(0x262729, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+16,cy,65,60);
+        dc.setColor(0x2e2f31, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+18,cy,57,52);
+        dc.setColor(0x37383b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+20,cy,48,45);
+        dc.setColor(0x424346, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+23,cy,40,37);
+        dc.setColor(0x4e4f52, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+25,cy,32,30);
+        dc.setColor(0x5a5a5d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+28,cy,24,22);
+        dc.setColor(0x626366, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+30,cy,16,15);
+        dc.setColor(0x67686b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx+33,cy,8,7);
     }
     function drawInfo(dc, cx, h) {
         var y = h * 0.71;
@@ -394,13 +433,13 @@ class SolarView extends WatchUi.WatchFace {
         stage = "RINGS";
         dc.setPenWidth(1);
         // Batch tick colours rather than resetting graphics state sixty times.
-        dc.setColor(0x36383b, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(0x55585e, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < ticks.size(); i++) {
             if (i % 5 == 0) { continue; }
             var line = ticks[i];
             dc.drawLine(line[0], line[1], line[2], line[3]);
         }
-        dc.setColor(0x888b90, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(0x9ca0a6, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < ticks.size(); i += 5) {
             var line = ticks[i];
             dc.drawLine(line[0], line[1], line[2], line[3]);

@@ -3,7 +3,7 @@
 from pathlib import Path
 from PIL import Image,ImageDraw
 import math,re,argparse
-parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--notifications',default='17');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--notifications',default='17');args=parser.parse_args()
 P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=3;W=454;CX=CY=227;R=454*.475
 im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
 def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
@@ -42,18 +42,18 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
-# Match the native v2.7 lightweight vignette, not a loaded background bitmap.
-for rx,ry,c in [(160,108,(2,3,4)),(132,90,(4,6,8)),(104,71,(7,9,13)),(76,51,(10,13,18)),(48,33,(13,17,23)),(20,14,(17,22,29))]:
- draw.ellipse(tuple(round(v*S) for v in (CX-rx,CY-ry,CX+rx,CY+ry)),fill=c)
+# Match the 48px runtime bitmap with bilinear scaling.
+halo=Image.open(D/'WhiteHalo.png').convert('RGB').resize((388*S,358*S),Image.Resampling.BILINEAR)
+im.paste(halo,(round((CX-194)*S),round((CY-179)*S)))
 TR=454*.494
-for i in range(60):line(pt(i*6-90,TR),pt(i*6-90,TR-(12 if i%5==0 else 5)),(136,139,144) if i%5==0 else (54,56,59))
+for i in range(60):line(pt(i*6-90,TR),pt(i*6-90,TR-(12 if i%5==0 else 5)),(156,160,166) if i%5==0 else (85,88,94))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
 for i in range(0,length,3):
  end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
-small.label(CX,W*.10,f'{b}%',(162,165,169));meta.label(CX,W*.27,'Wed 30 Dec',(179,182,186))
+small.label(CX,W*.10,f'{b}%',(162,165,169));meta.label(CX,W*.27,args.date,(179,182,186))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,59+i*67,151)
-paste('Second'+seconds[0],340,262);paste('Second'+seconds[1],359,262)
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,84+i*72,149)
+paste('Second'+seconds[0],384,272);paste('Second'+seconds[1],403,272)
 pair(CX-62,W*.71,'WeatherRain',args.temperature,(179,182,186));pair(CX+62,W*.71,'Bell',args.notifications,(179,182,186))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))

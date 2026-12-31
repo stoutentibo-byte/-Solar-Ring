@@ -6,8 +6,11 @@ from scipy import ndimage as ndi
 import argparse
 parser=argparse.ArgumentParser(description='Generate custom photo-inspired Solar Ring numeral masks')
 parser.add_argument('--output-dir',type=Path,required=True)
-P=parser.parse_args().output_dir
-S=6;W,H=66,145
+parser.add_argument('--width',type=int,default=71)
+parser.add_argument('--height',type=int,default=156)
+args=parser.parse_args()
+P=args.output_dir
+S=6;W,H=args.width,args.height
 # Original-style custom curves: use photo-measured proportions and rounded
 # terminals, without embedding a large vector font or the reference photographs.
 # Coordinates use a 0..100 cap height and are drawn upright before a 5.7° shear.
@@ -65,18 +68,25 @@ def raster_paths(paths):
 for i in range(10):
     m=raster_paths(V[9] if i==6 else V[i])
     if i==6:m=m.rotate(180)
-    th=138*S;tw=min(64*S,round(m.width/m.height*th*.88))
+    th=(H-7)*S;tw=min((W-2)*S,round(m.width/m.height*th*.88))
     a=np.asarray(m.resize((tw,th),Image.Resampling.LANCZOS))>127
     canvas=np.zeros((H*S,W*S),dtype=bool)
     y=(H*S-th)//2;x=(W*S-tw)//2;canvas[y:y+th,x:x+tw]=a
     dist=ndi.distance_transform_edt(canvas)/S
-    for kind,mask in [('Hour',canvas&(dist<2.8)),('Minute',canvas)]:
+    for kind,mask in [('Hour',canvas&(dist<2.8*H/145)),('Minute',canvas)]:
         alpha=Image.fromarray(np.uint8(mask)*255).resize((W,H),Image.Resampling.LANCZOS)
         out=Image.new('RGBA',(W,H),(215,220,225,255));out.putalpha(alpha);out.save(P/f'{kind}{i}.png')
-    # Match the italic family for the small seconds, at the same stable resource size.
-    slim=Image.fromarray(np.uint8(canvas & (dist>2.0))*255)
+    # Preserve the original small-second proportions even as main digits grow.
+    sec_th=138*S;sec_tw=min(64*S,round(m.width/m.height*sec_th*.88))
+    sec_mask=np.asarray(m.resize((sec_tw,sec_th),Image.Resampling.LANCZOS))>127
+    sec_canvas=np.zeros((145*S,66*S),dtype=bool)
+    sy=(145*S-sec_th)//2;sx=(66*S-sec_tw)//2
+    sec_canvas[sy:sy+sec_th,sx:sx+sec_tw]=sec_mask
+    sec_dist=ndi.distance_transform_edt(sec_canvas)/S
+    slim=Image.fromarray(np.uint8(sec_canvas & (sec_dist>2.0))*255)
     slim=slim.crop(slim.getbbox())
     slim.thumbnail((15,26),Image.Resampling.LANCZOS)
-    seconds=Image.new('RGBA',(18,33),(220,225,230,0))
+    seconds=Image.new('RGBA',(18,33),(252,253,255,0))
     alpha=Image.new('L',(18,33));alpha.paste(slim,((18-slim.width)//2,(33-slim.height)//2))
+    alpha=Image.fromarray(np.round(np.power(np.asarray(alpha)/255.,.76)*255).astype(np.uint8))
     seconds.putalpha(alpha);seconds.save(P/f'Second{i}.png')
