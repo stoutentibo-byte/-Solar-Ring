@@ -11,16 +11,19 @@ class SolarSmartData {
         var hours = (mins / 60).toNumber();
         return hours > 0 ? hours.format("%d") + "h" + (mins % 60).format("%02d") : mins.format("%d") + "m";
     }
-    function forecastLabel(rain, wind) {
-        var text = "";
-        if (rain != null && rain >= 0 && rain <= 100) {
-            text = Math.round(rain).format("%d") + "%";
-        }
-        if (wind != null && wind >= 0 && wind <= 60) {
-            if (text.length() != 0) { text += " "; }
-            text += Math.round(wind * 3.6).format("%d") + "km/h";
-        }
-        return text.length() == 0 ? null : text;
+    function forecastKind(rain,wind) as Lang.Number {
+        var rainValid = rain != null && rain >= 0 && rain <= 100;
+        var windValid = wind != null && wind >= 0 && wind <= 60;
+        // Higher rain risk takes priority. Show wind when it is especially
+        // relevant for rides; otherwise keep the compact rain probability.
+        if (windValid && (!rainValid || (rain < 40 && wind*3.6 >= 25))) { return 7; }
+        return rainValid ? 2 : -1;
+    }
+    function forecastLabel(rain,wind) {
+        var kind = forecastKind(rain,wind);
+        if (kind == 7) { return Math.round(wind*3.6).format("%d") + "km/h"; }
+        if (kind == 2) { return Math.round(rain).format("%d") + "%"; }
+        return null;
     }
     function estimateLabel(days) {
         if (days == null || days < 0 || days > 99) { return ""; }

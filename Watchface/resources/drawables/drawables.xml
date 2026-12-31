@@ -35,6 +35,7 @@
 <bitmap id="WeatherCloud" filename="WeatherCloud.png" />
 <bitmap id="WeatherRain" filename="WeatherRain.png" />
 <bitmap id="WeatherSnow" filename="WeatherSnow.png" />
+<bitmap id="WeatherWind" filename="WeatherWind.png" />
 <bitmap id="Bell" filename="Bell.png" />
 <bitmap id="Sunrise" filename="Sunrise.png" />
 <bitmap id="Sunset" filename="Sunset.png" />

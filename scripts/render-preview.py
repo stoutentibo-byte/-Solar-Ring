@@ -48,7 +48,7 @@ im.paste(halo,(round((CX-L["HALO_WIDTH"]/2)*S),round((CY-L["HALO_HEIGHT"]/2)*S))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
 for i in range(0,length,3):
  end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
-battery_text=f'{b}%' + (' '+args.battery_estimate if args.battery_estimate else '');bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*L["BATTERY_Y_RATIO"]
+battery_text=args.battery_estimate or f'{b}%';bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*L["BATTERY_Y_RATIO"]
 draw.rectangle(tuple(round(v*S) for v in (bl,by-6,bl+18,by+6)),outline=(201,205,211),width=S)
 draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,211))
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
@@ -59,8 +59,9 @@ paste('Second'+seconds[0],L["SEC_X"],L["SEC_Y"]);paste('Second'+seconds[1],L["SE
 if int(args.notifications)>0:
  pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211));pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],'Bell',args.notifications,(201,205,211))
 else:
- pair(CX-92,W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211))
- pair(CX+52,W*L["INFO_Y_RATIO"],'WeatherRain',f'{args.rain}% {args.wind}km/h',(201,205,211),small)
+ pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211))
+ kind,forecast=('WeatherWind',f'{args.wind}km/h') if args.rain<40 and args.wind>=25 else ('WeatherRain',f'{args.rain}%')
+ pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],kind,forecast,(201,205,211),small)
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)

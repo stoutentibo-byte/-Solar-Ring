@@ -93,7 +93,10 @@ function smartLabelCases(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual("1h42",s.durationLabel(6120));
     Test.assertEqual("1m",s.durationLabel(1));
     Test.assertEqual("24h00",s.durationLabel(86400));
-    Test.assertEqual("80% 18km/h",s.forecastLabel(80,5.0));
+    Test.assertEqual("80%",s.forecastLabel(80,5.0));
+    Test.assertEqual(2,s.forecastKind(80,9.0));
+    Test.assertEqual("29km/h",s.forecastLabel(20,8.0));
+    Test.assertEqual(7,s.forecastKind(20,8.0));
     Test.assertEqual("0%",s.forecastLabel(0,null));
     Test.assertEqual("18km/h",s.forecastLabel(null,5.0));
     Test.assert(s.forecastLabel(-1,-1) == null);

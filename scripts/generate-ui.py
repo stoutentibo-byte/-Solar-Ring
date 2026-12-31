@@ -32,7 +32,7 @@ atlas('meta_small',21,128,128,' 0123456789%:-APMdhkm/~')
 # User's stock reference has a solid, compact three-lobed cloud with short
 # diagonal raindrops and a broad half-sun at the horizon. Draw at 6x for AA.
 S=6;c=(202,207,214,255)
-for name in ['WeatherSun','WeatherCloud','WeatherRain','WeatherSnow','Bell','Sunrise','Sunset']:
+for name in ['WeatherSun','WeatherCloud','WeatherRain','WeatherSnow','WeatherWind','Bell','Sunrise','Sunset']:
     im=Image.new('RGBA',(26*S,26*S));d=ImageDraw.Draw(im)
     def ellipse(x0,y0,x1,y1):d.ellipse(tuple(round(v*S) for v in (x0,y0,x1,y1)),fill=c)
     def poly(pts):d.polygon([(round(x*S),round(y*S)) for x,y in pts],fill=c)
@@ -41,7 +41,12 @@ for name in ['WeatherSun','WeatherCloud','WeatherRain','WeatherSnow','Bell','Sun
         d.line(ps,fill=c,width=round(width*S),joint='curve')
         for x,y in [ps[0],ps[-1]]:d.ellipse((x-width*S/2,y-width*S/2,x+width*S/2,y+width*S/2),fill=c)
     def rect(x0,y0,x1,y1):d.rectangle(tuple(round(v*S) for v in (x0,y0,x1,y1)),fill=c)
-    if name.startswith('Weather') and name!='WeatherSun':
+    if name=='WeatherWind':
+        # Three rounded, flowing wind strokes, consistent with the monochrome set.
+        roundline([(2,7),(15,7),(17,6),(18,4),(17,2),(15,2)],1.8)
+        roundline([(1,13),(21,13),(23,12),(24,10),(23,8),(21,8)],1.8)
+        roundline([(4,19),(15,19),(17,20),(18,22),(17,24),(15,24)],1.8)
+    elif name.startswith('Weather') and name!='WeatherSun':
         offset=3 if name=='WeatherCloud' else 0
         # Flat base, softly rounded top; broad middle dome & small lateral lobes.
         ellipse(1.0,7.5+offset,11.0,16.0+offset)

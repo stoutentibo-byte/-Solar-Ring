@@ -56,6 +56,7 @@ class SolarView extends WatchUi.WatchFace {
     var smart = new SolarSmartData();
     var batteryTrend = new SolarBatteryTrend();
     var forecastLabel = null;
+    var forecastIcon = 2;
     var lastForecastMinute = -1;
     var forecastValidUntil = -1;
     var forecastTarget as Lang.Array<Lang.Numeric> or Null = null;
@@ -69,8 +70,8 @@ class SolarView extends WatchUi.WatchFace {
     var notificationCount = 0;
     var temperatureLabel = null;
     var weatherIcon = 1;
-    var iconIds as Lang.Array<Lang.ResourceId> = [Rez.Drawables.WeatherSun, Rez.Drawables.WeatherCloud, Rez.Drawables.WeatherRain, Rez.Drawables.WeatherSnow, Rez.Drawables.Bell, Rez.Drawables.Sunrise, Rez.Drawables.Sunset];
-    var icons as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null];
+    var iconIds as Lang.Array<Lang.ResourceId> = [Rez.Drawables.WeatherSun, Rez.Drawables.WeatherCloud, Rez.Drawables.WeatherRain, Rez.Drawables.WeatherSnow, Rez.Drawables.Bell, Rez.Drawables.Sunrise, Rez.Drawables.Sunset, Rez.Drawables.WeatherWind];
+    var icons as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null,null];
     var metaFont = Graphics.FONT_XTINY;
     var smallFont = Graphics.FONT_XTINY;
     var fontsReady = false;
@@ -223,7 +224,7 @@ class SolarView extends WatchUi.WatchFace {
         slotBitmaps = [null, null, null, null];
         slotValues = [-1, -1, -1, -1];
         secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
-        icons = [null,null,null,null,null,null,null];
+        icons = [null,null,null,null,null,null,null,null];
         fontsReady = false;
         measuredText = [null,null,null,null];
         weatherTarget = null; notificationTarget = null; forecastTarget = null;
@@ -341,6 +342,7 @@ class SolarView extends WatchUi.WatchFace {
             }
             if (count > 0 && lastValid >= minuteKey) {
                 forecastLabel = smart.forecastLabel(rain,wind);
+                forecastIcon = smart.forecastKind(rain,wind);
                 forecastValidUntil = lastValid;
             }
         } catch (e) { forecastLabel = null; }
@@ -384,7 +386,7 @@ class SolarView extends WatchUi.WatchFace {
                 batteryTrend.load();
                 batteryTrend.sample(minuteKey,rawBattery,charging,true);
                 var estimate = smart.estimateLabel(batteryTrend.daysLeft(rawBattery,nativeDays,charging));
-                if (estimate.length() > 0) { batteryLabel += " " + estimate; }
+                if (estimate.length() > 0) { batteryLabel = estimate; }
             } catch (e) {}
         } catch (e) {}
         var newCount = 0;
@@ -537,7 +539,7 @@ class SolarView extends WatchUi.WatchFace {
         var hasForecast = !hasNotifications && forecastLabel != null;
         var hasRight = hasNotifications || hasForecast;
         if (temperatureLabel != null) {
-            var wc = hasRight ? cx - (hasForecast ? 92 : SolarLayout.INFO_OFFSET) : cx;
+            var wc = hasRight ? cx - SolarLayout.INFO_OFFSET : cx;
             var hw = touchHalfWidth(infoPair(dc,wc,y,weatherIcon,temperatureLabel,metaFont,0xc9cdd3,1));
             if (weatherTarget == null) { weatherTarget = [wc,y,hw]; }
             else { weatherTarget[0]=wc; weatherTarget[1]=y; weatherTarget[2]=hw; }
@@ -551,11 +553,11 @@ class SolarView extends WatchUi.WatchFace {
         } else {
             notificationTarget = null;
             if (hasForecast) {
-                var fc = temperatureLabel != null ? cx+52 : cx;
-                var fw = infoPair(dc,fc,y,2,forecastLabel,smallFont,0xc9cdd3,2);
+                var fc = temperatureLabel != null ? cx+SolarLayout.INFO_OFFSET : cx;
+                var fw = infoPair(dc,fc,y,forecastIcon,forecastLabel,smallFont,0xc9cdd3,2);
                 // The forecasts link to the weather glance, never notifications.
-                if (forecastTarget == null) { forecastTarget = [fc,y,fw+8]; }
-                else { forecastTarget[0]=fc; forecastTarget[1]=y; forecastTarget[2]=fw+8; }
+                if (forecastTarget == null) { forecastTarget = [fc,y,touchHalfWidth(fw)]; }
+                else { forecastTarget[0]=fc; forecastTarget[1]=y; forecastTarget[2]=touchHalfWidth(fw); }
             } else { forecastTarget = null; }
         }
     }
