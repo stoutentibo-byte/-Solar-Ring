@@ -29,7 +29,6 @@ class SolarView extends WatchUi.WatchFace {
     var slotBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null, null, null, null];
     var slotValues as Lang.Array<Lang.Number> = [-1, -1, -1, -1];
     var secondsBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null,null,null,null];
-    var ticks as Lang.Array<Lang.Array<Lang.Numeric>> = [];
     var lastMinute = -1;
     var lastWeatherMinute = -1;
     var lastWeatherDay = -1;
@@ -171,19 +170,8 @@ class SolarView extends WatchUi.WatchFace {
         secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
         icons = [null,null,null,null,null,null,null];
         fontsReady = false;
-        ticks = [];
-        var w = dc.getWidth();
-        // Independent seconds/minute tick radius, nearly touching the usable screen edge.
-        var r = w * 0.494;
-        displayRadius = w * 0.475;
+        displayRadius = dc.getWidth() * 0.475;
         lastMinute = -1;
-        var cx = w / 2;
-        var cy = dc.getHeight() / 2;
-        for (var i = 0; i < 60; i++) {
-            var p = point(i * 6 - 90, r, cx, cy);
-            var q = point(i * 6 - 90, r - (i % 5 == 0 ? 12 : 5), cx, cy);
-            ticks.add([p[0], p[1], q[0], q[1]]);
-        }
     }
 
     function getSolarLocation(weather) {
@@ -324,14 +312,14 @@ class SolarView extends WatchUi.WatchFace {
                 slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
                 slotValues[k] = value;
             }
-            dc.drawBitmap(72 + k * 78, 143, slotBitmaps[k] as Graphics.BitmapType);
+            dc.drawBitmap(62 + k * 83, 138, slotBitmaps[k] as Graphics.BitmapType);
         }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
-            dc.drawBitmap(389+16*j, 272, secondsBitmaps[sd] as Graphics.BitmapType);
+            dc.drawBitmap(399+16*j, 272, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
     function infoPair(dc, center, y, icon, text, font, color) {
@@ -453,19 +441,6 @@ class SolarView extends WatchUi.WatchFace {
         stage = "DATA";
         try { refreshData(now, t, cx, cy); } catch (e) {}
         stage = "RINGS";
-        dc.setPenWidth(1);
-        // Batch tick colours rather than resetting graphics state sixty times.
-        dc.setColor(0x55585e, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < ticks.size(); i++) {
-            if (i % 5 == 0) { continue; }
-            var line = ticks[i];
-            dc.drawLine(line[0], line[1], line[2], line[3]);
-        }
-        dc.setColor(0x9ca0a6, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < ticks.size(); i += 5) {
-            var line = ticks[i];
-            dc.drawLine(line[0], line[1], line[2], line[3]);
-        }
         dc.setPenWidth(5);
         arc(dc, 235, 305, r, cx, cy, 0x48484b);
         for (var a = 0; a < batterySegments.size(); a++) {
