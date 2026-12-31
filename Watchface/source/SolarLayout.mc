@@ -9,7 +9,7 @@ module SolarLayout {
     const SEC_WIDTH = 18;
     const SEC_HEIGHT = 33;
     const SEC_X = 398;
-    const SEC_Y = 264;
+    const SEC_Y = 254;
     const SEC_PITCH = 16;
     const HALO_WIDTH = 388;
     const HALO_HEIGHT = 358;
