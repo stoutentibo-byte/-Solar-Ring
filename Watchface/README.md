@@ -71,3 +71,6 @@ To render the non-simulator design preview from the shipped assets: `python scri
 ### V6.3: compact smart fields
 - Show estimated remaining battery duration **instead of** the percentage; the charge arc still uses the real percentage. The percentage is the fallback while charging or if neither estimate is available.
 - Right field prioritizes unread notifications. With zero notifications, show just one concise forecast: rain probability when at least 40%, otherwise wind if at least 25 km/h, otherwise rain probability (or wind alone when rain data is missing). If both are unavailable, hide it; the left weather field recenters. Forecast and notification positions match the original paired layout. A unique wind glyph makes the weather value unambiguous. Existing countdown and graphics are unchanged.
+
+### V6.4: original solar label
+- At the owner’s request, the solar field again displays only the local sunrise/sunset time, not the countdown. Arc, battery estimate, smart notification/forecast and all other graphics stay unchanged.

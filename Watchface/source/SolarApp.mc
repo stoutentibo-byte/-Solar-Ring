@@ -417,13 +417,6 @@ class SolarView extends WatchUi.WatchFace {
         else if (sunset != null && now.value() < sunset.value()) { next = sunset; nextSolarIcon = 6; }
         else if (tomorrowSunrise != null && now.value() < tomorrowSunrise.value()) { next = tomorrowSunrise; }
         nextSolarLabel = next == null ? null : fmtSide(next);
-        if (next != null) {
-            // Keep the actual local sunrise/sunset time and a compact countdown.
-            var remaining = next.value()-now.value();
-            if (remaining > 0 && remaining <= 86400) {
-                nextSolarLabel += " " + smart.durationLabel(remaining);
-            }
-        }
         solarDot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, displayRadius, cx, cy);
         lastObservedMinute = minuteKey;
         lastMinute = minuteKey;

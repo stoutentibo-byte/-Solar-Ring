@@ -5,12 +5,6 @@ using Toybox.Time;
 
 // Pure formatting/forecast helpers; no networking or scheduling of their own.
 class SolarSmartData {
-    function durationLabel(seconds as Lang.Numeric) as Lang.String {
-        var mins = Math.ceil(seconds / 60.0).toNumber();
-        if (mins < 1) { mins = 1; }
-        var hours = (mins / 60).toNumber();
-        return hours > 0 ? hours.format("%d") + "h" + (mins % 60).format("%02d") : mins.format("%d") + "m";
-    }
     function forecastKind(rain,wind) as Lang.Number {
         var rainValid = rain != null && rain >= 0 && rain <= 100;
         var windValid = wind != null && wind >= 0 && wind <= 60;

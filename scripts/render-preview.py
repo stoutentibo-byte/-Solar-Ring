@@ -65,9 +65,6 @@ else:
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)
-next_icon,next_label=('Sunrise','8:45') if moment<rise or moment>=setting else ('Sunset','16:40')
-remaining=(rise-moment if moment<rise else (1440-moment+rise if moment>=setting else setting-moment))
-hours,mins=divmod(remaining,60)
-next_label += (' '+f'{hours}h{mins:02d}' if hours else ' '+f'{mins}m')
+next_icon,next_label=('Sunrise','08:45') if moment<rise or moment>=setting else ('Sunset','16:40')
 pair(CX,W*L["SOLAR_Y_RATIO"],next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
 result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS) if not args.native else result;result.save(args.output)

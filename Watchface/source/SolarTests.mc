@@ -90,9 +90,6 @@ function complicationTouchRegions(logger as Test.Logger) as Lang.Boolean {
 (:test)
 function smartLabelCases(logger as Test.Logger) as Lang.Boolean {
     var s = new SolarSmartData();
-    Test.assertEqual("1h42",s.durationLabel(6120));
-    Test.assertEqual("1m",s.durationLabel(1));
-    Test.assertEqual("24h00",s.durationLabel(86400));
     Test.assertEqual("80%",s.forecastLabel(80,5.0));
     Test.assertEqual(2,s.forecastKind(80,9.0));
     Test.assertEqual("29km/h",s.forecastLabel(20,8.0));
