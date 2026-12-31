@@ -8,6 +8,7 @@ CIQ_SDK="$(cd "$CIQ_SDK" && pwd)"
 CIQ_KEY="$(cd "$(dirname "$CIQ_KEY")" && pwd)/$(basename "$CIQ_KEY")"
 test -r "$CIQ_KEY"
 python3 "$root/scripts/validate-assets.py"
+python3 "$root/scripts/check-sdk-compatibility.py" "$CIQ_SDK" 5.2.0
 cd "$root/Watchface"
 mkdir -p bin
 case "$mode" in

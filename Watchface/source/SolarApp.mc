@@ -16,7 +16,7 @@ class SolarApp extends Application.AppBase {
     function getInitialView() {
         var view = new SolarView();
         activeView = view;
-        view.syncDisplayMode();
+        // Avoid platform API queries before the view is initialized.
         return [view, new SolarFaceDelegate(view)];
     }
     function onDisplayModeChanged() as Void {
@@ -222,6 +222,7 @@ class SolarView extends WatchUi.WatchFace {
         measuredText = [null,null,null,null];
         weatherTarget = null; notificationTarget = null;
         displayRadius = dc.getWidth() * SolarLayout.RING_RADIUS_RATIO;
+        syncDisplayMode();
         lastMinute = -1;
     }
 
@@ -246,7 +247,7 @@ class SolarView extends WatchUi.WatchFace {
         var coords = (location as Position.Location).toDegrees();
         // Roughly kilometre-scale sensitivity: refresh on a real move, date or zone change.
         if (lastSolarDay == dayKey && lastSolarLat != null && lastSolarLon != null &&
-            Math.abs(coords[0] - lastSolarLat) < 0.01 && Math.abs(coords[1] - lastSolarLon) < 0.01) { return; }
+            absNumeric(coords[0] - lastSolarLat) < 0.01 && absNumeric(coords[1] - lastSolarLon) < 0.01) { return; }
 
         // Query around local noon, avoiding a date-change ambiguity close to midnight.
         var noon = now.add(new Time.Duration((12-date.hour)*3600-date.min*60-date.sec));
@@ -439,10 +440,20 @@ class SolarView extends WatchUi.WatchFace {
         dc.setColor(0x242424, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,50,46);
         dc.setColor(0x2d2d2d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,25,23);
     }
+    function absNumeric(value as Lang.Numeric) as Lang.Numeric {
+        return value < 0 ? -value : value;
+    }
+    function touchHalfWidth(width as Lang.Numeric) as Lang.Numeric {
+        // Math.min/max are API 6.0.3, which the FR965 (API 5.2) does not expose.
+        var padded = width+12;
+        if (padded < 24) { return 24; }
+        if (padded > SolarLayout.TOUCH_MAX_HALF_WIDTH) { return SolarLayout.TOUCH_MAX_HALF_WIDTH; }
+        return padded;
+    }
     function hitTarget(x as Lang.Numeric, y as Lang.Numeric, target as Lang.Array<Lang.Numeric> or Null) as Lang.Boolean {
         if (target == null) { return false; }
         var bounds = target as Lang.Array<Lang.Numeric>;
-        return Math.abs(x-bounds[0]) <= bounds[2] && Math.abs(y-bounds[1]) <= SolarLayout.TOUCH_HALF_HEIGHT;
+        return absNumeric(x-bounds[0]) <= bounds[2] && absNumeric(y-bounds[1]) <= SolarLayout.TOUCH_HALF_HEIGHT;
     }
     function hitInfo(x, y) as Lang.Number {
         if (lowPowerDisplay()) { return 0; }
@@ -458,14 +469,14 @@ class SolarView extends WatchUi.WatchFace {
             var wc = hasNotifications ? cx - SolarLayout.INFO_OFFSET : cx;
             var hw = infoPair(dc, wc, y, weatherIcon, temperatureLabel, metaFont, 0xc9cdd3, 1);
             // 58px half-width maximum prevents adjacent targets from overlapping.
-            hw = Math.min(SolarLayout.TOUCH_MAX_HALF_WIDTH, Math.max(24, hw+12));
+            hw = touchHalfWidth(hw);
             if (weatherTarget == null) { weatherTarget = [wc,y,hw]; }
             else { weatherTarget[0]=wc; weatherTarget[1]=y; weatherTarget[2]=hw; }
         } else { weatherTarget = null; }
         if (hasNotifications) {
             var nc = temperatureLabel != null ? cx + SolarLayout.INFO_OFFSET : cx;
             var nh = infoPair(dc, nc, y, 4, notificationLabel, metaFont, 0xc9cdd3, 2);
-            nh = Math.min(SolarLayout.TOUCH_MAX_HALF_WIDTH, Math.max(24, nh+12));
+            nh = touchHalfWidth(nh);
             if (notificationTarget == null) { notificationTarget = [nc,y,nh]; }
             else { notificationTarget[0]=nc; notificationTarget[1]=y; notificationTarget[2]=nh; }
         } else { notificationTarget = null; }

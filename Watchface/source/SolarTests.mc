@@ -60,6 +60,9 @@ function clockAndWeatherCases(logger as Test.Logger) as Lang.Boolean {
 (:test)
 function complicationTouchRegions(logger as Test.Logger) as Lang.Boolean {
     var v = new SolarView();
+    Test.assertEqual(24, v.touchHalfWidth(0));
+    Test.assertEqual(42, v.touchHalfWidth(30));
+    Test.assertEqual(SolarLayout.TOUCH_MAX_HALF_WIDTH, v.touchHalfWidth(100));
     v.weatherTarget = [165,336,50];
     v.notificationTarget = [289,336,50];
     Test.assertEqual(1,v.hitInfo(165,336));
