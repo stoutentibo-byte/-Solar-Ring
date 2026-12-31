@@ -24,7 +24,7 @@ def references(folder, xmlname, tag):
         refs[ident]=path
     return refs
 draw=references(res/'drawables','drawables.xml','bitmap')
-for kind,pair in [('Hour',('DIGIT_WIDTH','DIGIT_HEIGHT')),('Minute',('DIGIT_WIDTH','DIGIT_HEIGHT')),('Second',('SEC_WIDTH','SEC_HEIGHT'))]:
+for kind,pair in [('Hour',('DIGIT_WIDTH','DIGIT_HEIGHT')),('Minute',('DIGIT_WIDTH','DIGIT_HEIGHT')),('Second',('SEC_WIDTH','SEC_HEIGHT')),('NightHour',('DIGIT_WIDTH','DIGIT_HEIGHT')),('NightMinute',('DIGIT_WIDTH','DIGIT_HEIGHT')),('NightSecond',('SEC_WIDTH','SEC_HEIGHT'))]:
     for digit in range(10):
         key=f'{kind}{digit}'
         require(key in draw,f'Missing {key}')
@@ -43,6 +43,6 @@ for key,path in references(res/'fonts','fonts.xml','font').items():
             require(v['id'] not in seen,f'Duplicate glyph: {key}')
             seen.add(v['id'])
             require(0<=v['x'] and 0<=v['y'] and v['x']+v['width']<=w and v['y']+v['height']<=h,f'Atlas bounds: {key} {v["id"]}')
-    required='0123456789%:-APMdhkm/~' if key=='MetaSmall' else '0123456789%°:-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    required='0123456789%:-APMdhkm/~' if key=='MetaSmall' else '0123456789%°:-/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
     require(all(ord(c) in seen for c in required),f'Font glyph missing: {key}')
 print('Asset dimensions, layout consistency and font atlas validation passed.')

@@ -81,14 +81,16 @@ draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
 small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*L["DATE_Y_RATIO"],args.date,(201,205,211))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,L["DIGIT_X"]+i*L["DIGIT_PITCH"],L["DIGIT_Y"])
-paste('Second'+seconds[0],L["SEC_X"],L["SEC_Y"]);paste('Second'+seconds[1],L["SEC_X"]+L["SEC_PITCH"],L["SEC_Y"])
+night = int(hour)*60+int(minute) < 525 or int(hour)*60+int(minute) >= 1000
+prefix='Night' if night else ''
+for i,ch in enumerate(hour+minute):paste(prefix+('Hour' if i<2 else 'Minute')+ch,L["DIGIT_X"]+i*L["DIGIT_PITCH"],L["DIGIT_Y"])
+paste(prefix+'Second'+seconds[0],L["SEC_X"],L["SEC_Y"]);paste(prefix+'Second'+seconds[1],L["SEC_X"]+L["SEC_PITCH"],L["SEC_Y"])
 if int(args.notifications)>0:
  pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211));pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],'Bell',args.notifications,(201,205,211))
 else:
  pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211))
  kind,forecast=('WeatherWind',f'{args.wind}km/h') if args.rain<40 and args.wind>=25 else ('WeatherRain',f'{args.rain}%')
- pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],kind,forecast,(201,205,211),small)
+ pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],kind,forecast,(201,205,211),meta)
 rise=525;setting=1000
 def sun_satin(angle):
  return solar((125-angle)*1440/70,rise,setting)

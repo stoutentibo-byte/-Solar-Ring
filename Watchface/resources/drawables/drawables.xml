@@ -31,6 +31,37 @@
 <bitmap id="Second8" filename="Second8.png" dithering="none" />
 <bitmap id="Second9" filename="Second9.png" dithering="none" />
 
+<bitmap id="NightHour0" filename="NightHour0.png" dithering="none" />
+<bitmap id="NightHour1" filename="NightHour1.png" dithering="none" />
+<bitmap id="NightHour2" filename="NightHour2.png" dithering="none" />
+<bitmap id="NightHour3" filename="NightHour3.png" dithering="none" />
+<bitmap id="NightHour4" filename="NightHour4.png" dithering="none" />
+<bitmap id="NightHour5" filename="NightHour5.png" dithering="none" />
+<bitmap id="NightHour6" filename="NightHour6.png" dithering="none" />
+<bitmap id="NightHour7" filename="NightHour7.png" dithering="none" />
+<bitmap id="NightHour8" filename="NightHour8.png" dithering="none" />
+<bitmap id="NightHour9" filename="NightHour9.png" dithering="none" />
+<bitmap id="NightMinute0" filename="NightMinute0.png" dithering="none" />
+<bitmap id="NightMinute1" filename="NightMinute1.png" dithering="none" />
+<bitmap id="NightMinute2" filename="NightMinute2.png" dithering="none" />
+<bitmap id="NightMinute3" filename="NightMinute3.png" dithering="none" />
+<bitmap id="NightMinute4" filename="NightMinute4.png" dithering="none" />
+<bitmap id="NightMinute5" filename="NightMinute5.png" dithering="none" />
+<bitmap id="NightMinute6" filename="NightMinute6.png" dithering="none" />
+<bitmap id="NightMinute7" filename="NightMinute7.png" dithering="none" />
+<bitmap id="NightMinute8" filename="NightMinute8.png" dithering="none" />
+<bitmap id="NightMinute9" filename="NightMinute9.png" dithering="none" />
+<bitmap id="NightSecond0" filename="NightSecond0.png" dithering="none" />
+<bitmap id="NightSecond1" filename="NightSecond1.png" dithering="none" />
+<bitmap id="NightSecond2" filename="NightSecond2.png" dithering="none" />
+<bitmap id="NightSecond3" filename="NightSecond3.png" dithering="none" />
+<bitmap id="NightSecond4" filename="NightSecond4.png" dithering="none" />
+<bitmap id="NightSecond5" filename="NightSecond5.png" dithering="none" />
+<bitmap id="NightSecond6" filename="NightSecond6.png" dithering="none" />
+<bitmap id="NightSecond7" filename="NightSecond7.png" dithering="none" />
+<bitmap id="NightSecond8" filename="NightSecond8.png" dithering="none" />
+<bitmap id="NightSecond9" filename="NightSecond9.png" dithering="none" />
+
 <bitmap id="WeatherSun" filename="WeatherSun.png" />
 <bitmap id="WeatherCloud" filename="WeatherCloud.png" />
 <bitmap id="WeatherRain" filename="WeatherRain.png" />

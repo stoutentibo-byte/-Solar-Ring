@@ -26,6 +26,7 @@ class SolarApp extends Application.AppBase {
 
 class SolarView extends WatchUi.WatchFace {
     var sleeping = false;
+    var nightMode = false;
     var displayLow = false;
     var displayOff = false;
     var glowBitmap as Graphics.BitmapType or Null = null;
@@ -35,6 +36,11 @@ class SolarView extends WatchUi.WatchFace {
         [Rez.Drawables.Hour0, Rez.Drawables.Hour1, Rez.Drawables.Hour2, Rez.Drawables.Hour3, Rez.Drawables.Hour4, Rez.Drawables.Hour5, Rez.Drawables.Hour6, Rez.Drawables.Hour7, Rez.Drawables.Hour8, Rez.Drawables.Hour9],
         [Rez.Drawables.Minute0, Rez.Drawables.Minute1, Rez.Drawables.Minute2, Rez.Drawables.Minute3, Rez.Drawables.Minute4, Rez.Drawables.Minute5, Rez.Drawables.Minute6, Rez.Drawables.Minute7, Rez.Drawables.Minute8, Rez.Drawables.Minute9],
         [Rez.Drawables.Second0, Rez.Drawables.Second1, Rez.Drawables.Second2, Rez.Drawables.Second3, Rez.Drawables.Second4, Rez.Drawables.Second5, Rez.Drawables.Second6, Rez.Drawables.Second7, Rez.Drawables.Second8, Rez.Drawables.Second9]
+    ];
+    var nightGlyphIds as Lang.Array<Lang.Array<Lang.ResourceId>> = [
+        [Rez.Drawables.NightHour0, Rez.Drawables.NightHour1, Rez.Drawables.NightHour2, Rez.Drawables.NightHour3, Rez.Drawables.NightHour4, Rez.Drawables.NightHour5, Rez.Drawables.NightHour6, Rez.Drawables.NightHour7, Rez.Drawables.NightHour8, Rez.Drawables.NightHour9],
+        [Rez.Drawables.NightMinute0, Rez.Drawables.NightMinute1, Rez.Drawables.NightMinute2, Rez.Drawables.NightMinute3, Rez.Drawables.NightMinute4, Rez.Drawables.NightMinute5, Rez.Drawables.NightMinute6, Rez.Drawables.NightMinute7, Rez.Drawables.NightMinute8, Rez.Drawables.NightMinute9],
+        [Rez.Drawables.NightSecond0, Rez.Drawables.NightSecond1, Rez.Drawables.NightSecond2, Rez.Drawables.NightSecond3, Rez.Drawables.NightSecond4, Rez.Drawables.NightSecond5, Rez.Drawables.NightSecond6, Rez.Drawables.NightSecond7, Rez.Drawables.NightSecond8, Rez.Drawables.NightSecond9]
     ];
     var slotBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null, null, null, null];
     var slotValues as Lang.Array<Lang.Number> = [-1, -1, -1, -1];
@@ -481,6 +487,9 @@ class SolarView extends WatchUi.WatchFace {
         else if (sunset != null && now.value() < sunset.value()) { next = sunset; nextSolarIcon = 6; }
         else if (tomorrowSunrise != null && now.value() < tomorrowSunrise.value()) { next = tomorrowSunrise; }
         nextSolarLabel = next == null ? null : fmtSide(next);
+        if (sunrise != null && sunset != null) {
+            setNightMode(isNightAt(now.value(),sunrise.value(),sunset.value()));
+        } else { setNightMode(false); }
         solarDot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, displayRadius, cx, cy);
         lastObservedMinute = minuteKey;
         lastMinute = minuteKey;
@@ -491,8 +500,20 @@ class SolarView extends WatchUi.WatchFace {
         try { metaFont = WatchUi.loadResource(Rez.Fonts.Meta); } catch (e) { metaFont = Graphics.FONT_XTINY; }
         try { smallFont = WatchUi.loadResource(Rez.Fonts.MetaSmall); } catch (e) { smallFont = metaFont; }
     }
+    function isNightAt(moment, rise, setting) as Lang.Boolean {
+        if (rise == null || setting == null || setting <= rise) { return false; }
+        return moment < rise || moment >= setting;
+    }
+    function setNightMode(enabled as Lang.Boolean) {
+        if (enabled == nightMode) { return; }
+        nightMode = enabled;
+        // Never hold the day AND night bitmap sets in the visible slots.
+        for (var k=0;k<4;k++) { slotBitmaps[k]=null; slotValues[k]=-1; }
+        for (var j=0;j<10;j++) { secondsBitmaps[j]=null; }
+    }
     function drawClock(dc, t) {
         var hour = clockHour(t.hour);
+        var selectedIds = nightMode ? nightGlyphIds : glyphIds;
         var hourTens = (hour / 10).toNumber();
         var minTens = (t.min / 10).toNumber();
         // Only four large, currently visible digit resources remain referenced.
@@ -505,7 +526,7 @@ class SolarView extends WatchUi.WatchFace {
                 if (slotValues[other] == value && slotBitmaps[other] != null) {
                     slotBitmaps[k] = slotBitmaps[other];
                 } else {
-                    slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
+                    slotBitmaps[k] = WatchUi.loadResource(selectedIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
                 }
                 slotValues[k] = value;
             }
@@ -515,7 +536,7 @@ class SolarView extends WatchUi.WatchFace {
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
-            if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
+            if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(selectedIds[2][sd]) as Graphics.BitmapType; }
             dc.drawBitmap(SolarLayout.SEC_X + SolarLayout.SEC_PITCH*j, SolarLayout.SEC_Y, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
@@ -611,7 +632,7 @@ class SolarView extends WatchUi.WatchFace {
             notificationTarget = null;
             if (hasForecast) {
                 var fc = temperatureLabel != null ? cx+SolarLayout.INFO_OFFSET : cx;
-                var fw = infoPair(dc,fc,y,forecastIcon,forecastLabel,smallFont,0xc9cdd3,2);
+                var fw = infoPair(dc,fc,y,forecastIcon,forecastLabel,metaFont,0xc9cdd3,2);
                 // The forecasts link to the weather glance, never notifications.
                 if (forecastTarget == null) { forecastTarget = [fc,y,touchHalfWidth(fw)]; }
                 else { forecastTarget[0]=fc; forecastTarget[1]=y; forecastTarget[2]=touchHalfWidth(fw); }

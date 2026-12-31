@@ -140,3 +140,21 @@ function forecastTouchCases(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual(0,v.hitInfo(289,336));
     return true;
 }
+
+(:test)
+function solarNightModeCases(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    Test.assert(v.isNightAt(99,100,200));
+    Test.assert(!v.isNightAt(100,100,200));
+    Test.assert(!v.isNightAt(199,100,200));
+    Test.assert(v.isNightAt(200,100,200));
+    Test.assert(!v.isNightAt(150,null,200));
+    Test.assert(!v.isNightAt(150,200,100));
+    v.slotValues[0]=4;
+    v.setNightMode(true);
+    Test.assert(v.nightMode);
+    Test.assertEqual(-1,v.slotValues[0]);
+    v.setNightMode(false);
+    Test.assert(!v.nightMode);
+    return true;
+}
