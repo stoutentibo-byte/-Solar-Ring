@@ -127,9 +127,16 @@ class SolarView extends WatchUi.WatchFace {
         var t = Gregorian.info(m, Time.FORMAT_SHORT);
         return clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d");
     }
+    function formatSolarTime(hour, minute) {
+        // Use the same device preference as the main clock; in 12-hour
+        // mode append AM/PM because a future solar event is otherwise ambiguous.
+        var text = clockHour(hour).format(is24Hour ? "%02d" : "%d") + ":" + minute.format("%02d");
+        if (!is24Hour) { text += hour < 12 ? " AM" : " PM"; }
+        return text;
+    }
     function fmtSide(moment) {
         var info = Gregorian.info(moment, Time.FORMAT_SHORT);
-        return clockHour(info.hour).format("%d") + ":" + info.min.format("%02d");
+        return formatSolarTime(info.hour, info.min);
     }
     function solarColor(m, rise, set) as Lang.Number {
         var night = 0x52658b;
@@ -311,14 +318,14 @@ class SolarView extends WatchUi.WatchFace {
                 slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
                 slotValues[k] = value;
             }
-            dc.drawBitmap(68 + k * 80, 158, slotBitmaps[k] as Graphics.BitmapType);
+            dc.drawBitmap(56 + k * 86, 150, slotBitmaps[k] as Graphics.BitmapType);
         }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
-            dc.drawBitmap(388+16*j, 254, secondsBitmaps[sd] as Graphics.BitmapType);
+            dc.drawBitmap(400+16*j, 264, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
     function infoPair(dc, center, y, icon, text, font, color) {

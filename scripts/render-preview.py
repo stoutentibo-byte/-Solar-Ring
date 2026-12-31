@@ -54,8 +54,8 @@ draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
 small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*.25,args.date,(201,205,211))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,68+i*80,158)
-paste('Second'+seconds[0],388,254);paste('Second'+seconds[1],404,254)
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,56+i*86,150)
+paste('Second'+seconds[0],400,264);paste('Second'+seconds[1],416,264)
 pair(CX-62,W*.74,args.weather_icon,args.temperature,(201,205,211));pair(CX+62,W*.74,'Bell',args.notifications,(201,205,211))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))

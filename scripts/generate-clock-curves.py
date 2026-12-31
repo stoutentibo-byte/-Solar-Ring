@@ -6,8 +6,8 @@ from scipy import ndimage as ndi
 import argparse
 parser=argparse.ArgumentParser(description='Generate custom photo-inspired Solar Ring numeral masks')
 parser.add_argument('--output-dir',type=Path,required=True)
-parser.add_argument('--width',type=int,default=77)
-parser.add_argument('--height',type=int,default=137)
+parser.add_argument('--width',type=int,default=83)
+parser.add_argument('--height',type=int,default=153)
 args=parser.parse_args()
 P=args.output_dir
 S=6;W,H=args.width,args.height
@@ -68,15 +68,15 @@ def raster_paths(paths):
 for i in range(10):
     m=raster_paths(V[9] if i==6 else V[i])
     if i==6:m=m.rotate(180)
-    th=(H-7)*S;tw=min((W-2)*S,round(m.width/m.height*th*1.096))
+    th=(H-7)*S;tw=min((W-2)*S,round(m.width/m.height*th*1.055))
     a=np.asarray(m.resize((tw,th),Image.Resampling.LANCZOS))>127
     canvas=np.zeros((H*S,W*S),dtype=bool)
     y=(H*S-th)//2;x=(W*S-tw)//2;canvas[y:y+th,x:x+tw]=a
     # Widen the numeral strokes by a subtle subpixel dilation.
-    canvas=ndi.distance_transform_edt(~canvas)<=.58*S
+    canvas=ndi.distance_transform_edt(~canvas)<=.78*S
     canvas[:,:S]=False;canvas[:,-S:]=False
     dist=ndi.distance_transform_edt(canvas)/S
-    for kind,mask in [('Hour',canvas&(dist<2.65)),('Minute',canvas)]:
+    for kind,mask in [('Hour',canvas&(dist<3.0)),('Minute',canvas)]:
         alpha=Image.fromarray(np.uint8(mask)*255).resize((W,H),Image.Resampling.LANCZOS)
         out=Image.new('RGBA',(W,H),(215,220,225,255));out.putalpha(alpha);out.save(P/f'{kind}{i}.png')
     # Preserve the original small-second proportions even as main digits grow.

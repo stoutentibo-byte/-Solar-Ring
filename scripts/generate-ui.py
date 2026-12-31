@@ -11,7 +11,7 @@ p.add_argument('--font',type=Path,required=True,help='OFL Roboto variable font')
 p.add_argument('--resources',type=Path,required=True)
 a=p.parse_args()
 font=TTFont(a.font)
-instantiateVariableFont(font,{'wdth':100,'wght':550},inplace=True)
+instantiateVariableFont(font,{'wdth':100,'wght':490},inplace=True)
 buf=io.BytesIO();font.save(buf)
 F=a.resources/'fonts';D=a.resources/'drawables'
 def atlas(name,size,w,h,chars):
@@ -28,7 +28,7 @@ def atlas(name,size,w,h,chars):
     im.save(F/f'{name}.png')
     (F/f'{name}.fnt').write_text(f'info face="Roboto" size={size} bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0\ncommon lineHeight={lineH} base={asc} scaleW={w} scaleH={h} pages=1 packed=0 alphaChnl=1 redChnl=0 greenChnl=0 blueChnl=0\npage id=0 file="{name}.png"\nchars count={len(lines)}\n'+'\n'.join(lines)+'\n')
 atlas('meta',24,256,256,' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz%°:-')
-atlas('meta_small',21,128,64,' 0123456789%:-')
+atlas('meta_small',21,128,64,' 0123456789%:-APM')
 # User's stock reference has a solid, compact three-lobed cloud with short
 # diagonal raindrops and a broad half-sun at the horizon. Draw at 6x for AA.
 S=6;c=(202,207,214,255)

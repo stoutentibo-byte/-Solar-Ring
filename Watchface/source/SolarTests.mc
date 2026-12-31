@@ -43,10 +43,15 @@ function clockAndWeatherCases(logger as Test.Logger) as Lang.Boolean {
     v.is24Hour = true;
     Test.assertEqual(0, v.clockHour(0));
     Test.assertEqual(23, v.clockHour(23));
+    Test.assertEqual("16:46", v.formatSolarTime(16, 46));
+    Test.assertEqual("08:05", v.formatSolarTime(8, 5));
     v.is24Hour = false;
     Test.assertEqual(12, v.clockHour(0));
     Test.assertEqual(12, v.clockHour(12));
     Test.assertEqual(1, v.clockHour(13));
+    Test.assertEqual("4:46 PM", v.formatSolarTime(16, 46));
+    Test.assertEqual("12:05 AM", v.formatSolarTime(0, 5));
+    Test.assertEqual("12:05 PM", v.formatSolarTime(12, 5));
     Test.assertEqual(2, v.weatherSymbol(Weather.CONDITION_DRIZZLE));
     Test.assertEqual(3, v.weatherSymbol(Weather.CONDITION_SNOW));
     return true;
