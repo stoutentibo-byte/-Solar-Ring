@@ -6,8 +6,8 @@ from scipy import ndimage as ndi
 import argparse
 parser=argparse.ArgumentParser(description='Generate custom photo-inspired Solar Ring numeral masks')
 parser.add_argument('--output-dir',type=Path,required=True)
-parser.add_argument('--width',type=int,default=82)
-parser.add_argument('--height',type=int,default=179)
+parser.add_argument('--width',type=int,default=85)
+parser.add_argument('--height',type=int,default=186)
 args=parser.parse_args()
 P=args.output_dir
 S=6;W,H=args.width,args.height

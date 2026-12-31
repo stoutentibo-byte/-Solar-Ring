@@ -42,7 +42,7 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
-# Match the 128px dithered runtime bitmap with bilinear scaling.
+# Match the 192x176 dithered runtime bitmap with bilinear scaling.
 halo=Image.open(D/'WhiteHalo.png').convert('RGB').resize((388*S,358*S),Image.Resampling.BILINEAR)
 im.paste(halo,(round((CX-194)*S),round((CY-179)*S)))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
@@ -54,8 +54,8 @@ draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
 small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*.25,args.date,(201,205,211))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,62+i*83,138)
-paste('Second'+seconds[0],399,272);paste('Second'+seconds[1],415,272)
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,55+i*86,134)
+paste('Second'+seconds[0],403,266);paste('Second'+seconds[1],419,266)
 pair(CX-62,W*.74,'WeatherRain',args.temperature,(201,205,211));pair(CX+62,W*.74,'Bell',args.notifications,(201,205,211))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))

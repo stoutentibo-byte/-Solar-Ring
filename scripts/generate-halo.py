@@ -1,36 +1,41 @@
 #!/usr/bin/env python3
-"""Compact centered 128x128 halo, error-diffused for a 16-bit AMOLED panel."""
+"""Low-palette centered halo with a fine, non-periodic dithered transition."""
 import argparse
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 p=argparse.ArgumentParser()
 p.add_argument('--output', type=Path, required=True)
 a=p.parse_args()
-N=128
-y,x=np.mgrid[0:N,0:N]
-r2=((x-(N-1)/2)/(N/2-1))**2+((y-(N-1)/2)/(N/2-1))**2
-f=np.maximum(0,(np.exp(-3.2*r2)-np.exp(-3.2))/(1-np.exp(-3.2)))
-hot=np.maximum(0,np.exp(-22*r2))*np.clip(1-r2**3,0,1)
-raw=f[:,:,None]*np.array([43,44,47])+hot[:,:,None]*np.array([61,61,61])
-# Diffuse luminance rather than channels independently. Independent RGB565
-# rounding produces tiny coloured specks in near-black; correlated red and blue
-# levels keep the halo close to neutral and soften concentric banding.
-work=raw.mean(axis=2)
-out=np.zeros((N,N,3),dtype=np.uint8)
-for yy in range(N):
-    direction=1 if yy%2==0 else -1
-    columns=range(N) if direction==1 else range(N-1,-1,-1)
-    for xx in columns:
-        if r2[yy,xx]>=1:
-            continue
-        old=np.clip(work[yy,xx],0,255)
-        q=np.round(old*31/255)*255/31
-        g=np.round(old*63/255)*255/63
-        out[yy,xx]=np.round([q,g,q]).astype(np.uint8)
-        error=old-(.2848*q+.7152*g)
-        for dy,dx,k in ((0,direction,7),(1,-direction,3),(1,0,5),(1,direction,1)):
-            ny,nx=yy+dy,xx+dx
-            if 0<=ny<N and 0<=nx<N and r2[ny,nx]<1:
-                work[ny,nx]+=error*k/16
+W,H=192,176
+y,x=np.mgrid[0:H,0:W]
+r2=((x-(W-1)/2)/(W/2-1))**2+((y-(H-1)/2)/(H/2-1))**2
+broad=np.maximum(0,(np.exp(-3.2*r2)-np.exp(-3.2))/(1-np.exp(-3.2)))
+# Keep the original spatial falloff; reduce only central peak intensity.
+core=np.exp(-22*r2)*np.clip(1-r2**3,0,1)
+luma=np.clip(45*broad+53*core,0,98)
+# Correlated neutral palette, near 4 grey-value steps; all colours are
+# representable on the RGB565 display. No distinct coloured speckle pattern.
+palette=[]
+for v in np.arange(0,109,4):
+ q=round(v*31/255)*255/31
+ g=round(v*63/255)*255/63
+ rgb=np.round([q,g,q]).astype(np.uint8)
+ if not palette or not np.array_equal(rgb,palette[-1]):palette.append(rgb)
+palette=np.array(palette)
+values=palette@np.array([.2126,.7152,.0722])
+order=np.argsort(values);values=values[order];palette=palette[order]
+hi=np.clip(np.searchsorted(values,luma,side='right'),1,len(values)-1)
+lo=hi-1
+fraction=np.clip((luma-values[lo])/np.maximum(values[hi]-values[lo],.01),0,1)
+# A deterministic high-pass noise rank pattern avoids radial lines and the
+# repeated checkerboard texture of conventional ordered dithering.
+rng=np.random.default_rng(42)
+noise=rng.standard_normal((H,W));noise-=gaussian_filter(noise,.9,mode='wrap')
+ranks=np.empty(noise.size,float);ranks[np.argsort(noise.ravel())]=(np.arange(noise.size)+.5)/noise.size
+threshold=ranks.reshape(H,W)
+idx=np.where(threshold<fraction,hi,lo)
+idx=np.where(r2>=1,0,idx)
+out=palette[idx]
 Image.fromarray(out,'RGB').save(a.output)

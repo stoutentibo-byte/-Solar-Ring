@@ -312,14 +312,14 @@ class SolarView extends WatchUi.WatchFace {
                 slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
                 slotValues[k] = value;
             }
-            dc.drawBitmap(62 + k * 83, 138, slotBitmaps[k] as Graphics.BitmapType);
+            dc.drawBitmap(55 + k * 86, 134, slotBitmaps[k] as Graphics.BitmapType);
         }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
-            dc.drawBitmap(399+16*j, 272, secondsBitmaps[sd] as Graphics.BitmapType);
+            dc.drawBitmap(403+16*j, 266, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
     function infoPair(dc, center, y, icon, text, font, color) {
@@ -340,14 +340,14 @@ class SolarView extends WatchUi.WatchFace {
         label(dc,left+26+width/2,y,smallFont,batteryLabel,0xc9cdd3);
     }
     function drawBackdrop(dc, cx, cy) {
-        // 128 x 128 low-palette source. Dithered bilinear scaling
+        // 192 x 176 low-palette source. Fine dither and bilinear scaling
         // avoids visible rings without holding a full-resolution framebuffer.
         // A caught graphics/resource failure leaves the native ellipse fallback.
         if (!glowUnavailable) {
             try {
                 if (glowBitmap == null) {
                     var transform = new Graphics.AffineTransform();
-                    transform.setToScale(3.03125, 2.796875);
+                    transform.setToScale(2.020833, 2.034091);
                     glowOptions = {:transform => transform, :filterMode => Graphics.FILTER_MODE_BILINEAR};
                     glowBitmap = WatchUi.loadResource(Rez.Drawables.WhiteHalo) as Graphics.BitmapType;
                 }
@@ -359,38 +359,46 @@ class SolarView extends WatchUi.WatchFace {
                 glowOptions = null;
             }
         }
-        // Centered native fallback, more finely spaced levels if bitmap drawing fails.
-        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,188,173);
-        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,182,168);
-        dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,176,162);
-        dc.setColor(0x020203, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,170,157);
-        dc.setColor(0x030303, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,164,151);
-        dc.setColor(0x040404, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,158,145);
-        dc.setColor(0x050506, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,152,140);
-        dc.setColor(0x060607, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,146,134);
-        dc.setColor(0x070808, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,139,129);
-        dc.setColor(0x09090a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,133,123);
-        dc.setColor(0x0a0a0b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,127,117);
-        dc.setColor(0x0c0c0d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,121,112);
-        dc.setColor(0x0e0e0f, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,115,106);
-        dc.setColor(0x0f1011, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,109,101);
-        dc.setColor(0x111213, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,103,95);
-        dc.setColor(0x141415, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,97,90);
-        dc.setColor(0x161718, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,91,84);
-        dc.setColor(0x19191b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,85,78);
-        dc.setColor(0x1c1c1e, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,79,73);
-        dc.setColor(0x1f2022, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,73,67);
-        dc.setColor(0x242426, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,67,62);
-        dc.setColor(0x29292c, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,61,56);
-        dc.setColor(0x2f3032, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,55,50);
-        dc.setColor(0x363739, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,48,45);
-        dc.setColor(0x3e3f42, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,42,39);
-        dc.setColor(0x47484a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,36,34);
-        dc.setColor(0x505153, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,30,28);
-        dc.setColor(0x58595c, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,24,22);
-        dc.setColor(0x5f6063, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,18,17);
-        dc.setColor(0x656669, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,12,11);
-        dc.setColor(0x68696c, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,6,6);
+        // Centered native fallback with finer intensity steps.
+        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,189,175);
+        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,184,170);
+        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,179,166);
+        dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,175,161);
+        dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,170,157);
+        dc.setColor(0x030303, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,165,152);
+        dc.setColor(0x040404, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,160,148);
+        dc.setColor(0x050505, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,155,143);
+        dc.setColor(0x050505, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,150,139);
+        dc.setColor(0x060606, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,146,134);
+        dc.setColor(0x070707, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,141,130);
+        dc.setColor(0x080808, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,136,125);
+        dc.setColor(0x0a0a0a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,131,121);
+        dc.setColor(0x0b0b0b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,126,116);
+        dc.setColor(0x0c0c0c, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,121,112);
+        dc.setColor(0x0e0e0e, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,116,107);
+        dc.setColor(0x0f0f0f, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,112,103);
+        dc.setColor(0x111111, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,107,98);
+        dc.setColor(0x121212, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,102,94);
+        dc.setColor(0x141414, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,97,90);
+        dc.setColor(0x161616, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,92,85);
+        dc.setColor(0x181818, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,87,81);
+        dc.setColor(0x1b1b1b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,82,76);
+        dc.setColor(0x1d1d1d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,78,72);
+        dc.setColor(0x202020, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,73,67);
+        dc.setColor(0x232323, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,68,63);
+        dc.setColor(0x272727, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,63,58);
+        dc.setColor(0x2b2b2b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,58,54);
+        dc.setColor(0x2f2f2f, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,53,49);
+        dc.setColor(0x353535, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,48,45);
+        dc.setColor(0x3a3a3a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,44,40);
+        dc.setColor(0x404040, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,39,36);
+        dc.setColor(0x474747, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,34,31);
+        dc.setColor(0x4d4d4d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,29,27);
+        dc.setColor(0x535353, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,24,22);
+        dc.setColor(0x595959, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,19,18);
+        dc.setColor(0x5d5d5d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,15,13);
+        dc.setColor(0x606060, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,10,9);
+        dc.setColor(0x626262, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,5,4);
     }
     function drawInfo(dc, cx, h) {
         var y = h * 0.74;
