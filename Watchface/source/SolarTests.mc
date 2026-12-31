@@ -14,6 +14,8 @@ function batteryArcBounds(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual(305, v.batterySegments[v.batterySegments.size()-1][1]);
     for (var i = 0; i < v.batterySegments.size(); i++) {
         Test.assert(v.batterySegments[i][1] > v.batterySegments[i][0]);
+        Test.assert(v.batterySegments[i][1] - v.batterySegments[i][0] <= 2);
+        if (i > 0) { Test.assertEqual(v.batterySegments[i-1][1],v.batterySegments[i][0]); }
     }
     Test.assertEqual(0xc05761, v.batteryColor(0));
     Test.assertEqual(0x93c49f, v.batteryColor(100));

@@ -42,12 +42,39 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
+# Smooth, rounded satin arc concept. Supersample ONLY the arc layer.
+def satin(a,b,col,width,highlight=True):
+ if b<=a:return
+ scale=4
+ overlay=Image.new('RGBA',(W*scale,W*scale))
+ dr=ImageDraw.Draw(overlay)
+ r=int(R-L['RING_INSET'])
+ def p(deg,radius=r):
+  q=math.radians(deg);return (round((CX+radius*math.cos(q))*scale),round((CY+radius*math.sin(q))*scale))
+ steps=max(1,math.ceil((b-a)*6))
+ for i in range(steps):
+  aa=a+(b-a)*i/steps;bb=a+(b-a)*(i+1)/steps
+  c=col((aa+bb)/2) if callable(col) else col
+  dr.line((p(aa),p(bb)),fill=c+(255,),width=round(width*scale))
+  if highlight:
+   hi=blend(c,(235,237,239),0.14)
+   dr.line((p(aa,r+width*0.22),p(bb,r+width*0.22)),fill=hi+(255,),width=scale)
+ for angle in (a,b):
+  x,y=p(angle);rad=width*scale/2;c=col(angle) if callable(col) else col
+  dr.ellipse((round(x-rad),round(y-rad),round(x+rad),round(y+rad)),fill=c+(255,))
+ # Preserve existing watchface pixels exactly outside the new arc.
+ layer=overlay.resize(im.size,Image.Resampling.LANCZOS)
+ im.paste(layer,(0,0),layer)
+
 # Match the native-pixel dithered halo without runtime enlargement.
 halo=Image.open(D/'WhiteHalo.png').convert('RGB').resize((L["HALO_WIDTH"]*S,L["HALO_HEIGHT"]*S),Image.Resampling.BILINEAR)
 im.paste(halo,(round((CX-L["HALO_WIDTH"]/2)*S),round((CY-L["HALO_HEIGHT"]/2)*S)))
-arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
-for i in range(0,length,3):
- end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
+b=args.battery;length=70*b/100
+satin(235,305,(53,56,60),L['BATTERY_TRACK_WIDTH'],False)
+def battery_satin(angle):
+ f=(angle-235)/max(length,0.01)
+ return battery(b-22*(1-f))
+satin(235,235+length,battery_satin,L['BATTERY_ARC_WIDTH'],False)
 battery_text=args.battery_estimate or f'{b}%';bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*L["BATTERY_Y_RATIO"]
 draw.rectangle(tuple(round(v*S) for v in (bl,by-6,bl+18,by+6)),outline=(201,205,211),width=S)
 draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,211))
@@ -62,9 +89,11 @@ else:
  pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211))
  kind,forecast=('WeatherWind',f'{args.wind}km/h') if args.rain<40 and args.wind>=25 else ('WeatherRain',f'{args.rain}%')
  pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],kind,forecast,(201,205,211),small)
-arc(55,125,(66,74,85));rise=525;setting=1000
-for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
+rise=525;setting=1000
+def sun_satin(angle):
+ return solar((125-angle)*1440/70,rise,setting)
+satin(55,125,sun_satin,L['SOLAR_ARC_WIDTH'],False)
 moment=int(hour)*60+int(minute)
 next_icon,next_label=('Sunrise','08:45') if moment<rise or moment>=setting else ('Sunset','16:40')
-pair(CX,W*L["SOLAR_Y_RATIO"],next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
+pair(CX,W*L["SOLAR_Y_RATIO"],next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,int(R-L['RING_INSET']));draw.ellipse(tuple(round(v*S) for v in (dot[0]-L['SOLAR_MARKER_RADIUS'],dot[1]-L['SOLAR_MARKER_RADIUS'],dot[0]+L['SOLAR_MARKER_RADIUS'],dot[1]+L['SOLAR_MARKER_RADIUS'])),fill=(228,230,232));draw.ellipse(tuple(round(v*S) for v in (dot[0]-1,dot[1]-1,dot[0]+1,dot[1]+1)),fill=(55,59,65))
 result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS) if not args.native else result;result.save(args.output)

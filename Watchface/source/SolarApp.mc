@@ -66,6 +66,11 @@ class SolarView extends WatchUi.WatchFace {
     var nextSolarIcon = 5;
     var solarDot as Lang.Array<Lang.Numeric> or Null = null;
     var displayRadius = 0.0;
+    var ringStartTop as Lang.Array<Lang.Numeric> or Null = null;
+    var ringEndTop as Lang.Array<Lang.Numeric> or Null = null;
+    var ringStartBottom as Lang.Array<Lang.Numeric> or Null = null;
+    var ringEndBottom as Lang.Array<Lang.Numeric> or Null = null;
+    var batteryEndPoint as Lang.Array<Lang.Numeric> or Null = null;
     var battery = -1;
     var notificationCount = 0;
     var temperatureLabel = null;
@@ -141,8 +146,8 @@ class SolarView extends WatchUi.WatchFace {
         batterySegments = [];
         var length = Math.round(70 * b / 100.0).toNumber();
         // A subtle gradient along the filled arc, and continuous colour as charge changes.
-        for (var i = 0; i < length; i += 3) {
-            var end = (i+3 < length ? i+3 : length);
+        for (var i = 0; i < length; i += 2) {
+            var end = (i+2 < length ? i+2 : length);
             var f = (i+end)/2.0/length;
             var level = b - 22.0*(1.0-f);
             batterySegments.add([235+i, 235+end, batteryColor(level)]);
@@ -160,6 +165,54 @@ class SolarView extends WatchUi.WatchFace {
         if (b.toNumber() <= a.toNumber()) { return; }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, angleForDc(a.toNumber()), angleForDc(b.toNumber()));
+    }
+    function arcAA(dc, enabled) {
+        // Direct screen Dc supports anti-aliasing from API 3.2 on FR965.
+        // On unsupported firmware, fall back to ordinary primitive rendering.
+        try { if (dc has :setAntiAlias) { dc.setAntiAlias(enabled); } } catch (e) {}
+    }
+    function roundedCap(dc, pointValue as Lang.Array<Lang.Numeric> or Null, color, radius) {
+        if (pointValue == null) { return; }
+        dc.setColor(color,Graphics.COLOR_TRANSPARENT);
+        var coords = pointValue as Lang.Array<Lang.Numeric>;
+        dc.fillCircle(Math.round(coords[0]),Math.round(coords[1]),radius);
+    }
+    function drawBatteryArc(dc,r,cx,cy) {
+        arcAA(dc,true);
+        dc.setPenWidth(SolarLayout.BATTERY_TRACK_WIDTH);
+        var track = 0x35383c;
+        arc(dc,235,305,r,cx,cy,track);
+        roundedCap(dc,ringStartTop,track,1);
+        roundedCap(dc,ringEndTop,track,1);
+        if (batterySegments.size() > 0) {
+            dc.setPenWidth(SolarLayout.BATTERY_ARC_WIDTH);
+            for (var a=0;a<batterySegments.size();a++) {
+                var bs=batterySegments[a];
+                arc(dc,bs[0],bs[1],r,cx,cy,bs[2]);
+            }
+            roundedCap(dc,ringStartTop,batterySegments[0][2],2);
+            roundedCap(dc,batteryEndPoint,batterySegments[batterySegments.size()-1][2],2);
+        }
+        arcAA(dc,false);
+    }
+    function drawSolarArc(dc,r,cx,cy) {
+        arcAA(dc,true);
+        dc.setPenWidth(SolarLayout.SOLAR_ARC_WIDTH);
+        var track = 0x424a55;
+        arc(dc,55,125,r,cx,cy,track);
+        for (var j=0;j<solarSegments.size();j++) {
+            var segment=solarSegments[j];
+            arc(dc,segment[0],segment[1],r,cx,cy,segment[2]);
+        }
+        var firstColor = solarSegments.size()>0 ? solarSegments[0][2] : track;
+        var lastColor = solarSegments.size()>0 ? solarSegments[solarSegments.size()-1][2] : track;
+        roundedCap(dc,ringStartBottom,firstColor,2);
+        roundedCap(dc,ringEndBottom,lastColor,2);
+        if (solarDot != null) {
+            roundedCap(dc,solarDot,0xe4e6e8,SolarLayout.SOLAR_MARKER_RADIUS);
+            roundedCap(dc,solarDot,0x373b41,1);
+        }
+        arcAA(dc,false);
     }
     function label(dc, x, y, font, s, col) {
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
@@ -228,7 +281,14 @@ class SolarView extends WatchUi.WatchFace {
         fontsReady = false;
         measuredText = [null,null,null,null];
         weatherTarget = null; notificationTarget = null; forecastTarget = null;
-        displayRadius = dc.getWidth() * SolarLayout.RING_RADIUS_RATIO;
+        displayRadius = (dc.getWidth() * SolarLayout.RING_RADIUS_RATIO - SolarLayout.RING_INSET).toNumber();
+        var cx = dc.getWidth()/2;
+        var cy = dc.getHeight()/2;
+        ringStartTop = point(235,displayRadius,cx,cy);
+        ringEndTop = point(305,displayRadius,cx,cy);
+        ringStartBottom = point(55,displayRadius,cx,cy);
+        ringEndBottom = point(125,displayRadius,cx,cy);
+        batteryEndPoint = null;
         syncDisplayMode();
         lastMinute = -1;
     }
@@ -377,6 +437,10 @@ class SolarView extends WatchUi.WatchFace {
             if (currentBattery != battery) {
                 battery = currentBattery;
                 makeBatterySegments(battery);
+                batteryEndPoint = null;
+            }
+            if (batteryEndPoint == null && batterySegments.size() > 0) {
+                batteryEndPoint = point(batterySegments[batterySegments.size()-1][1],displayRadius,cx,cy);
             }
             // Keep the basic battery indication even if the estimate is unavailable.
             batteryLabel = battery.format("%d") + "%";
@@ -591,7 +655,7 @@ class SolarView extends WatchUi.WatchFace {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
-        var r = w * SolarLayout.RING_RADIUS_RATIO;
+        var r = displayRadius > 0 ? displayRadius : (w*SolarLayout.RING_RADIUS_RATIO-SolarLayout.RING_INSET).toNumber();
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         var now = Time.now();
@@ -602,12 +666,7 @@ class SolarView extends WatchUi.WatchFace {
         stage = "DATA";
         try { refreshData(now, t, cx, cy); } catch (e) {}
         stage = "RINGS";
-        dc.setPenWidth(5);
-        arc(dc, 235, 305, r, cx, cy, 0x48484b);
-        for (var a = 0; a < batterySegments.size(); a++) {
-            var bs = batterySegments[a];
-            arc(dc, bs[0], bs[1], r, cx, cy, bs[2]);
-        }
+        try { drawBatteryArc(dc,r,cx,cy); } catch (e) { arcAA(dc,false); }
         stage = "FONT";
         ensureFonts();
         try {
@@ -619,17 +678,7 @@ class SolarView extends WatchUi.WatchFace {
         stage = "ICONS";
         try { drawInfo(dc, cx, h); } catch (e) { weatherTarget = null; notificationTarget = null; forecastTarget = null; }
         stage = "SOLAR";
-        dc.setPenWidth(5);
-        arc(dc, 55, 125, r, cx, cy, 0x424a55);
-        for (var j = 0; j < solarSegments.size(); j++) {
-            var segment = solarSegments[j];
-            arc(dc, segment[0], segment[1], r, cx, cy, segment[2]);
-        }
+        try { drawSolarArc(dc,r,cx,cy); } catch (e) { arcAA(dc,false); }
         if (nextSolarLabel != null) { try { infoPair(dc, cx, h * SolarLayout.SOLAR_Y_RATIO, nextSolarIcon, nextSolarLabel, smallFont, 0xc9cdd3, 3); } catch (e) {} }
-        if (solarDot != null) {
-            dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
-            var dot = solarDot as Lang.Array<Lang.Numeric>;
-            dc.fillCircle(dot[0], dot[1], 4);
-        }
     }
 }

@@ -21,4 +21,9 @@ module SolarLayout {
     const SOLAR_Y_RATIO = 0.9;
     const TOUCH_MAX_HALF_WIDTH = 58;
     const TOUCH_HALF_HEIGHT = 24;
+    const RING_INSET = 2;
+    const BATTERY_TRACK_WIDTH = 3;
+    const BATTERY_ARC_WIDTH = 5;
+    const SOLAR_ARC_WIDTH = 4;
+    const SOLAR_MARKER_RADIUS = 3;
 }

@@ -74,3 +74,6 @@ To render the non-simulator design preview from the shipped assets: `python scri
 
 ### V6.4: original solar label
 - At the owner’s request, the solar field again displays only the local sunrise/sunset time, not the countdown. Arc, battery estimate, smart notification/forecast and all other graphics stay unchanged.
+
+### V6.5: refined arcs
+- Native guarded primitive anti-aliasing on only the two arcs; retain the colors, arc span and charge semantics. Inactive battery track is 3 px and darker, active arc 5 px with round tips, solar arc 4 px and round tips. Insets, widths and the hollow solar marker radius are shared layout constants. Battery color segments now span at most 2 degrees; day arc still uses cached 1-degree color samples merged where equal. Endpoints are cached on layout and battery change; AOD/off behavior and other pixels are untouched. No new bitmap buffers or timers. Actual hardware smoothness and power use require physical testing.
