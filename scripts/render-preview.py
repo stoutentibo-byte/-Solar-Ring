@@ -57,5 +57,7 @@ paste('Second'+seconds[0],340,262);paste('Second'+seconds[1],359,262)
 pair(CX-62,W*.71,'WeatherRain',args.temperature,(179,182,186));pair(CX+62,W*.71,'Bell',args.notifications,(179,182,186))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
-pair(CX,W*.90,'Sunrise','08:45',(162,165,169),small);dot=pt(125-70*((int(hour)+12)*60+int(minute))/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
+moment=int(hour)*60+int(minute)
+next_icon,next_label=('Sunrise','08:45') if moment<rise or moment>=setting else ('Sunset','16:40')
+pair(CX,W*.90,next_icon,next_label,(162,165,169),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
 result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS);result.save(args.output)
