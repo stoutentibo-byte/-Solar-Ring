@@ -1,25 +1,25 @@
 <drawables>
 <bitmap id="LauncherIcon" filename="icon.png" />
-<bitmap id="Hour0" filename="Hour0.png" />
-<bitmap id="Hour1" filename="Hour1.png" />
-<bitmap id="Hour2" filename="Hour2.png" />
-<bitmap id="Hour3" filename="Hour3.png" />
-<bitmap id="Hour4" filename="Hour4.png" />
-<bitmap id="Hour5" filename="Hour5.png" />
-<bitmap id="Hour6" filename="Hour6.png" />
-<bitmap id="Hour7" filename="Hour7.png" />
-<bitmap id="Hour8" filename="Hour8.png" />
-<bitmap id="Hour9" filename="Hour9.png" />
-<bitmap id="Minute0" filename="Minute0.png" />
-<bitmap id="Minute1" filename="Minute1.png" />
-<bitmap id="Minute2" filename="Minute2.png" />
-<bitmap id="Minute3" filename="Minute3.png" />
-<bitmap id="Minute4" filename="Minute4.png" />
-<bitmap id="Minute5" filename="Minute5.png" />
-<bitmap id="Minute6" filename="Minute6.png" />
-<bitmap id="Minute7" filename="Minute7.png" />
-<bitmap id="Minute8" filename="Minute8.png" />
-<bitmap id="Minute9" filename="Minute9.png" />
+<bitmap id="Hour0" filename="Hour0.png" dithering="none" />
+<bitmap id="Hour1" filename="Hour1.png" dithering="none" />
+<bitmap id="Hour2" filename="Hour2.png" dithering="none" />
+<bitmap id="Hour3" filename="Hour3.png" dithering="none" />
+<bitmap id="Hour4" filename="Hour4.png" dithering="none" />
+<bitmap id="Hour5" filename="Hour5.png" dithering="none" />
+<bitmap id="Hour6" filename="Hour6.png" dithering="none" />
+<bitmap id="Hour7" filename="Hour7.png" dithering="none" />
+<bitmap id="Hour8" filename="Hour8.png" dithering="none" />
+<bitmap id="Hour9" filename="Hour9.png" dithering="none" />
+<bitmap id="Minute0" filename="Minute0.png" dithering="none" />
+<bitmap id="Minute1" filename="Minute1.png" dithering="none" />
+<bitmap id="Minute2" filename="Minute2.png" dithering="none" />
+<bitmap id="Minute3" filename="Minute3.png" dithering="none" />
+<bitmap id="Minute4" filename="Minute4.png" dithering="none" />
+<bitmap id="Minute5" filename="Minute5.png" dithering="none" />
+<bitmap id="Minute6" filename="Minute6.png" dithering="none" />
+<bitmap id="Minute7" filename="Minute7.png" dithering="none" />
+<bitmap id="Minute8" filename="Minute8.png" dithering="none" />
+<bitmap id="Minute9" filename="Minute9.png" dithering="none" />
 <bitmap id="Second0" filename="Second0.png" />
 <bitmap id="Second1" filename="Second1.png" />
 <bitmap id="Second2" filename="Second2.png" />
@@ -38,5 +38,5 @@
 <bitmap id="Bell" filename="Bell.png" />
 <bitmap id="Sunrise" filename="Sunrise.png" />
 <bitmap id="Sunset" filename="Sunset.png" />
-<bitmap id="WhiteHalo" filename="WhiteHalo.png" automaticPalette="true" dithering="none" />
+<bitmap id="WhiteHalo" filename="WhiteHalo.png" automaticPalette="false" dithering="none"><palette disableTransparency="true"><color>000000</color><color>080808</color><color>101010</color><color>191819</color><color>212021</color><color>292829</color><color>313131</color><color>3a393a</color><color>424142</color><color>4a494a</color><color>525152</color><color>5a595a</color><color>636163</color></palette></bitmap>
 </drawables>

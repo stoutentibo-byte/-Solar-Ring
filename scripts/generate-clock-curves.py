@@ -6,8 +6,8 @@ from scipy import ndimage as ndi
 import argparse
 parser=argparse.ArgumentParser(description='Generate custom photo-inspired Solar Ring numeral masks')
 parser.add_argument('--output-dir',type=Path,required=True)
-parser.add_argument('--width',type=int,default=85)
-parser.add_argument('--height',type=int,default=186)
+parser.add_argument('--width',type=int,default=77)
+parser.add_argument('--height',type=int,default=137)
 args=parser.parse_args()
 P=args.output_dir
 S=6;W,H=args.width,args.height
@@ -24,7 +24,7 @@ V={
  curve((22,0),(35,0,44,9,44,23),(44,34,40,42,33,51),(14.6,80),(14,82,14,84,14,86),(41,86),(43.5,86,44,87,44,89),(44,97),(44,99,43,100,41,100),(3,100),(1,100,0,99,0,97),(0,85),(0,80,2,75,5.4,70),(24,42),(29,34,30,30,30,24),(30,17,27,14,22,14),(17,14,14,18,14,24),(14,30),(14,32,13,33,11,33),(3,33),(1,33,0,32,0,30),(0,23),(0,9,9,0,22,0))
 ],
 3:[
- curve((22,0),(36,0,44,9,44,23),(44,36,39,42,33,46),(40,49,45,57,45,72),(45,90,36,100,22,100),(8,100,0,91,0,77),(0,72),(0,70,1,69,3,69),(11,69),(13,69,14,70,14,72),(14,77),(14,83,17,86,22,86),(28,86,31,81,31,72),(31,62,27,55,20,55),(15,55),(13,55,12,54,12,52),(12,44),(12,42,13,41,15,41),(20,41),(27,41,30,34,30,24),(30,17,27,14,22,14),(17,14,14,18,14,24),(14,28),(14,30,13,31,11,31),(3,31),(1,31,0,30,0,28),(0,23),(0,9,8,0,22,0))
+ curve((2,0),(44,0),(45.5,0,46,1,46,3),(46,13),(46,15,45,17,44,19),(26.5,41),(38.5,45,46,54,46,69),(46,89,37,100,22,100),(7,100,0,91,0,77),(0,72),(0,70,1,69,3,69),(11,69),(13,69,14,70,14,72),(14,77),(14,83,17,86,22,86),(29,86,32,80,32,70),(32,59,27,54,20,50),(15,47),(13,46,12,44,13.3,42),(31.5,14),(3,14),(1,14,0,13,0,11),(0,3),(0,1,1,0,2,0))
 ],
 4:[
  curve((20,0),(31,0),(33,0,34,1,33,3),(15,60),(30,60),(30,43),(30,41,31,40,33,40),(42,40),(44,40,45,41,45,43),(45,60),(47,60),(49,60,50,61,50,63),(50,71),(50,73,49,74,47,74),(45,74),(45,97),(45,99,44,100,42,100),(33,100),(31,100,30,99,30,97),(30,74),(3,74),(1,74,0,73,0,71),(0,62),(0,60,0.3,58,1,56),(17,3),(18,1,18.5,0,20,0))
@@ -63,17 +63,20 @@ def raster_paths(paths):
                 v=(1-t)**3*p0+3*(1-t)**2*t*p1+3*(1-t)*t*t*p2+t**3*p3
                 pts.append(tuple(v))
         # Stock italic slant and condensed proportions.
-        d.polygon([((x+12+(100-y)*.10)*10,(y+8)*10) for x,y in pts],fill=255 if k==0 else 0)
+        d.polygon([((x+12+(100-y)*.105)*10,(y+8)*10) for x,y in pts],fill=255 if k==0 else 0)
     return im.crop(im.getbbox())
 for i in range(10):
     m=raster_paths(V[9] if i==6 else V[i])
     if i==6:m=m.rotate(180)
-    th=(H-7)*S;tw=min((W-2)*S,round(m.width/m.height*th*.88))
+    th=(H-7)*S;tw=min((W-2)*S,round(m.width/m.height*th*1.096))
     a=np.asarray(m.resize((tw,th),Image.Resampling.LANCZOS))>127
     canvas=np.zeros((H*S,W*S),dtype=bool)
     y=(H*S-th)//2;x=(W*S-tw)//2;canvas[y:y+th,x:x+tw]=a
+    # Widen the numeral strokes by a subtle subpixel dilation.
+    canvas=ndi.distance_transform_edt(~canvas)<=.58*S
+    canvas[:,:S]=False;canvas[:,-S:]=False
     dist=ndi.distance_transform_edt(canvas)/S
-    for kind,mask in [('Hour',canvas&(dist<2.8*H/145)),('Minute',canvas)]:
+    for kind,mask in [('Hour',canvas&(dist<2.65)),('Minute',canvas)]:
         alpha=Image.fromarray(np.uint8(mask)*255).resize((W,H),Image.Resampling.LANCZOS)
         out=Image.new('RGBA',(W,H),(215,220,225,255));out.putalpha(alpha);out.save(P/f'{kind}{i}.png')
     # Preserve the original small-second proportions even as main digits grow.

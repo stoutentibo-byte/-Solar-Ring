@@ -3,7 +3,7 @@
 from pathlib import Path
 from PIL import Image,ImageDraw
 import math,re,argparse
-parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--notifications',default='17');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--weather-icon',default='WeatherRain');parser.add_argument('--notifications',default='17');args=parser.parse_args()
 P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=3;W=454;CX=CY=227;R=454*.475
 im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
 def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
@@ -42,7 +42,7 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
-# Match the 192x176 dithered runtime bitmap with bilinear scaling.
+# Match the native-pixel dithered halo without runtime enlargement.
 halo=Image.open(D/'WhiteHalo.png').convert('RGB').resize((388*S,358*S),Image.Resampling.BILINEAR)
 im.paste(halo,(round((CX-194)*S),round((CY-179)*S)))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
@@ -54,9 +54,9 @@ draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
 small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*.25,args.date,(201,205,211))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,55+i*86,134)
-paste('Second'+seconds[0],403,266);paste('Second'+seconds[1],419,266)
-pair(CX-62,W*.74,'WeatherRain',args.temperature,(201,205,211));pair(CX+62,W*.74,'Bell',args.notifications,(201,205,211))
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,68+i*80,158)
+paste('Second'+seconds[0],388,254);paste('Second'+seconds[1],404,254)
+pair(CX-62,W*.74,args.weather_icon,args.temperature,(201,205,211));pair(CX+62,W*.74,'Bell',args.notifications,(201,205,211))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)
