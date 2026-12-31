@@ -56,3 +56,20 @@ function clockAndWeatherCases(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual(3, v.weatherSymbol(Weather.CONDITION_SNOW));
     return true;
 }
+
+(:test)
+function complicationTouchRegions(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    v.weatherTarget = [165,336,50];
+    v.notificationTarget = [289,336,50];
+    Test.assertEqual(1,v.hitInfo(165,336));
+    Test.assertEqual(2,v.hitInfo(289,336));
+    Test.assertEqual(0,v.hitInfo(227,336));
+    Test.assertEqual(0,v.hitInfo(165,300));
+    v.weatherTarget = null;
+    v.notificationTarget = [227,336,45];
+    Test.assertEqual(2,v.hitInfo(227,336));
+    v.sleeping = true;
+    Test.assertEqual(0,v.hitInfo(227,336));
+    return true;
+}

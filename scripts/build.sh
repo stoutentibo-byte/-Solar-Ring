@@ -7,6 +7,7 @@ mode="${1:-device}"
 CIQ_SDK="$(cd "$CIQ_SDK" && pwd)"
 CIQ_KEY="$(cd "$(dirname "$CIQ_KEY")" && pwd)/$(basename "$CIQ_KEY")"
 test -r "$CIQ_KEY"
+python3 "$root/scripts/validate-assets.py"
 cd "$root/Watchface"
 mkdir -p bin
 case "$mode" in
@@ -21,23 +22,36 @@ case "$mode" in
     "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -d fr965 -o bin/SolarRing.prg -y "$CIQ_KEY" -w
     test -s bin/SolarRing.prg
     ;;
+  test)
+    rm -f bin/SolarRing-test.prg
+    "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -d fr965 -t -o bin/SolarRing-test.prg -y "$CIQ_KEY" -w
+    test -s bin/SolarRing-test.prg
+    echo 'Test bundle compiled; execute on supported simulator separately.'
+    ;;
   export)
     rm -f bin/SolarRing.iq
     # First fail closed if the actual target cannot be built.
     bash "$root/scripts/build.sh" device
     "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -e -r -w -o bin/SolarRing.iq -y "$CIQ_KEY"
     test -s bin/SolarRing.iq
-    # Garmin SDK exports .iq as a 7-Zip archive (not necessarily ZIP).
-    if command -v 7zz >/dev/null 2>&1; then
-      7zz t bin/SolarRing.iq
-    elif command -v 7z >/dev/null 2>&1; then
-      7z t bin/SolarRing.iq
-    elif command -v 7zr >/dev/null 2>&1; then
-      7zr t bin/SolarRing.iq
-    else
-      echo 'Install 7-Zip to validate the exported IQ archive.' >&2
-      exit 1
-    fi
+    bash "$root/scripts/build.sh" verify
     ;;
-  *) echo 'Usage: build.sh [smoke|device|export]' >&2; exit 2;;
+  verify)
+    test -s bin/SolarRing.iq
+    # Verify both the archive and signed manifest, and compare the embedded
+    # public key with the release key without exposing the private key.
+    seven=""
+    for cli in 7zr 7zz 7z; do
+      if command -v "$cli" >/dev/null 2>&1; then seven="$cli"; break; fi
+    done
+    if [[ -z "$seven" ]]; then echo 'Install 7-Zip to validate the exported IQ archive.' >&2; exit 1; fi
+    "$seven" t bin/SolarRing.iq
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    "$seven" x -y "-o$tmp" bin/SolarRing.iq >/dev/null
+    openssl dgst -sha256 -keyform DER -verify "$tmp/dev_key.pub" -signature "$tmp/manifest.sig2" "$tmp/manifest.xml"
+    openssl pkey -inform DER -in "$CIQ_KEY" -pubout -outform DER | cmp - "$tmp/dev_key.pub"
+    echo 'Archive, signed manifest and release public key verified.'
+    ;;
+  *) echo 'Usage: build.sh [smoke|device|test|export|verify]' >&2; exit 2;;
 esac

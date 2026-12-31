@@ -11,12 +11,25 @@ using Toybox.Position;
 using Toybox.Activity;
 
 class SolarApp extends Application.AppBase {
+    var activeView as SolarView or Null = null;
     function initialize() { AppBase.initialize(); }
-    function getInitialView() { return [new SolarView()]; }
+    function getInitialView() {
+        var view = new SolarView();
+        activeView = view;
+        view.applyPreferences();
+        return [view, new SolarFaceDelegate(view)];
+    }
+    function onSettingsChanged() as Void {
+        if (activeView != null) {
+            (activeView as SolarView).applyPreferences();
+            WatchUi.requestUpdate();
+        }
+    }
 }
 
 class SolarView extends WatchUi.WatchFace {
     var sleeping = false;
+    var ecoMode = false;
     var glowBitmap as Graphics.BitmapType or Null = null;
     var glowUnavailable = false;
     // IDs are cheap; don't allocate all 30 full-size glyphs at startup.
@@ -29,6 +42,9 @@ class SolarView extends WatchUi.WatchFace {
     var slotValues as Lang.Array<Lang.Number> = [-1, -1, -1, -1];
     var secondsBitmaps as Lang.Array<Graphics.BitmapType or Null> = [null,null,null,null,null,null,null,null,null,null];
     var lastMinute = -1;
+    var lastObservedMinute = -1;
+    var lastDateKey = -1;
+    var settingsKnown = false;
     var lastWeatherMinute = -1;
     var lastWeatherDay = -1;
     var lastSolarDay = -1;
@@ -40,7 +56,7 @@ class SolarView extends WatchUi.WatchFace {
     var lastTemperatureMinute = -1;
     var batteryLabel = "--%";
     var dateLabel = "";
-    var notificationLabel = "";
+    var notificationLabel = "0";
     var nextSolarLabel = null;
     var nextSolarIcon = 5;
     var solarDot as Lang.Array<Lang.Numeric> or Null = null;
@@ -54,6 +70,11 @@ class SolarView extends WatchUi.WatchFace {
     var metaFont = Graphics.FONT_XTINY;
     var smallFont = Graphics.FONT_XTINY;
     var fontsReady = false;
+    // Slots: battery, weather, notifications, next solar event.
+    var measuredText as Lang.Array<Lang.String or Null> = [null,null,null,null];
+    var measuredWidth as Lang.Array<Lang.Number> = [0,0,0,0];
+    var weatherTarget as Lang.Array<Lang.Numeric> or Null = null;
+    var notificationTarget as Lang.Array<Lang.Numeric> or Null = null;
     var stage = "START";
     var cachedLocation as Position.Location or Null = null;
     var batterySegments as Lang.Array<Lang.Array<Lang.Number>> = [];
@@ -66,12 +87,27 @@ class SolarView extends WatchUi.WatchFace {
     var is24Hour = true;
 
     function initialize() { WatchFace.initialize(); }
-    function onEnterSleep() { sleeping = true; }
+    function applyPreferences() {
+        var previous = ecoMode;
+        try {
+            var value = Application.Properties.getValue("EcoMode");
+            ecoMode = value instanceof Lang.Boolean && value == true;
+        } catch (e) { ecoMode = false; }
+        if (ecoMode && !previous) {
+            glowBitmap = null;
+            secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
+        }
+    }
+    function onEnterSleep() {
+        sleeping = true;
+        weatherTarget = null;
+        notificationTarget = null;
+    }
     function onExitSleep() {
         sleeping = false;
         // A gesture refreshes notification/settings data, but does not force weather/GPS reads.
         lastMinute = -1;
-        WatchUi.requestUpdate();
+        // The system already schedules full updates in high-power mode.
     }
 
     function blend(c1, c2, amount) as Lang.Number {
@@ -176,7 +212,9 @@ class SolarView extends WatchUi.WatchFace {
         secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
         icons = [null,null,null,null,null,null,null];
         fontsReady = false;
-        displayRadius = dc.getWidth() * 0.475;
+        measuredText = [null,null,null,null];
+        weatherTarget = null; notificationTarget = null;
+        displayRadius = dc.getWidth() * SolarLayout.RING_RADIUS_RATIO;
         lastMinute = -1;
     }
 
@@ -221,6 +259,8 @@ class SolarView extends WatchUi.WatchFace {
         lastSolarDay = dayKey;
     }
     function refreshWeather(now, date, minuteKey, dayKey, settings) {
+        if (lastTemperatureMinute < 0 || minuteKey-lastTemperatureMinute > 180 ||
+            minuteKey-lastTemperatureMinute < -5) { temperatureLabel = null; }
         var interval = temperatureLabel == null || cachedLocation == null ? 5 : 15;
         if (lastWeatherDay == dayKey && lastWeatherMinute >= 0 &&
             minuteKey >= lastWeatherMinute && minuteKey-lastWeatherMinute < interval) { return; }
@@ -256,13 +296,14 @@ class SolarView extends WatchUi.WatchFace {
         var settings = System.getDeviceSettings();
         var clock = System.getClockTime();
         var zone = clock.timeZoneOffset;
-        if (lastZone != zone || lastDst != clock.dst || (lastMinute >= 0 && minuteKey < lastMinute)) {
+        if (lastZone != zone || lastDst != clock.dst || (lastObservedMinute >= 0 && minuteKey < lastObservedMinute)) {
             lastWeatherMinute = -1;
             lastSolarDay = -1;
             lastZone = zone;
             lastDst = clock.dst;
         }
         is24Hour = settings.is24Hour;
+        settingsKnown = true;
         if (lastTemperatureUnits != settings.temperatureUnits) {
             lastTemperatureUnits = settings.temperatureUnits;
             lastWeatherMinute = -1;
@@ -278,12 +319,18 @@ class SolarView extends WatchUi.WatchFace {
                 batteryLabel = battery.format("%d") + "%";
             }
         } catch (e) {}
-        notificationCount = 0;
+        var newCount = 0;
         if (settings has :notificationCount && settings.notificationCount != null) {
-            notificationCount = settings.notificationCount;
+            newCount = settings.notificationCount;
         }
-        notificationLabel = notificationCount.toString();
-        dateLabel = weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1];
+        if (newCount != notificationCount) {
+            notificationCount = newCount;
+            notificationLabel = notificationCount.toString();
+        }
+        if (dayKey != lastDateKey) {
+            dateLabel = weekdays[t.day_of_week - 1] + " " + t.day.format("%02d") + " " + months[t.month - 1];
+            lastDateKey = dayKey;
+        }
 
         // Drop yesterday's schedules before trying the new date or time zone.
         if (lastSolarDay != dayKey) {
@@ -298,6 +345,7 @@ class SolarView extends WatchUi.WatchFace {
         else if (tomorrowSunrise != null && now.value() < tomorrowSunrise.value()) { next = tomorrowSunrise; }
         nextSolarLabel = next == null ? null : fmtSide(next);
         solarDot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, displayRadius, cx, cy);
+        lastObservedMinute = minuteKey;
         lastMinute = minuteKey;
     }
     function ensureFonts() {
@@ -314,29 +362,44 @@ class SolarView extends WatchUi.WatchFace {
         for (var k = 0; k < 4; k++) {
             var value = k == 0 ? hourTens : (k == 1 ? hour % 10 : (k == 2 ? minTens : t.min % 10));
             if (slotValues[k] != value || slotBitmaps[k] == null) {
+                // Identical repeat digits of the same style share their bitmap.
+                var other = k % 2 == 0 ? k+1 : k-1;
                 slotBitmaps[k] = null;
-                slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
+                if (slotValues[other] == value && slotBitmaps[other] != null) {
+                    slotBitmaps[k] = slotBitmaps[other];
+                } else {
+                    slotBitmaps[k] = WatchUi.loadResource(glyphIds[k < 2 ? 0 : 1][value]) as Graphics.BitmapType;
+                }
                 slotValues[k] = value;
             }
-            dc.drawBitmap(56 + k * 86, 150, slotBitmaps[k] as Graphics.BitmapType);
+            dc.drawBitmap(SolarLayout.DIGIT_X + k * SolarLayout.DIGIT_PITCH, SolarLayout.DIGIT_Y, slotBitmaps[k] as Graphics.BitmapType);
         }
+        if (ecoMode) { return; }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
             var sd = j == 0 ? secTens : t.sec % 10;
             if (secondsBitmaps[sd] == null) { secondsBitmaps[sd] = WatchUi.loadResource(glyphIds[2][sd]) as Graphics.BitmapType; }
-            dc.drawBitmap(400+16*j, 264, secondsBitmaps[sd] as Graphics.BitmapType);
+            dc.drawBitmap(SolarLayout.SEC_X + SolarLayout.SEC_PITCH*j, SolarLayout.SEC_Y, secondsBitmaps[sd] as Graphics.BitmapType);
         }
     }
-    function infoPair(dc, center, y, icon, text, font, color) {
-        var width = dc.getTextWidthInPixels(text, font);
+    function measureLabel(dc, text, font, slot) {
+        if (measuredText[slot] == null || !text.equals(measuredText[slot])) {
+            measuredWidth[slot] = dc.getTextWidthInPixels(text, font);
+            measuredText[slot] = text;
+        }
+        return measuredWidth[slot];
+    }
+    function infoPair(dc, center, y, icon, text, font, color, slot) {
+        var width = measureLabel(dc, text, font, slot);
         var left = center - (26 + 5 + width) / 2;
         if (icons[icon] == null) { icons[icon] = WatchUi.loadResource(iconIds[icon]) as Graphics.BitmapType; }
         if (icons[icon] != null) { dc.drawBitmap(left, y - 13, icons[icon] as Graphics.BitmapType); }
         label(dc, left + 31 + width / 2, y, font, text, color);
+        return (26 + 5 + width)/2;
     }
     function drawBatteryLabel(dc, cx, y) {
-        var width = dc.getTextWidthInPixels(batteryLabel, smallFont);
+        var width = measureLabel(dc, batteryLabel, smallFont, 0);
         var left = cx - (20 + 6 + width)/2;
         dc.setColor(0xc9cdd3, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(1);
@@ -354,73 +417,66 @@ class SolarView extends WatchUi.WatchFace {
                 if (glowBitmap == null) {
                     glowBitmap = WatchUi.loadResource(Rez.Drawables.WhiteHalo) as Graphics.BitmapType;
                 }
-                dc.drawBitmap(cx-194, cy-179, glowBitmap as Graphics.BitmapType);
+                dc.drawBitmap(cx-SolarLayout.HALO_WIDTH/2, cy-SolarLayout.HALO_HEIGHT/2, glowBitmap as Graphics.BitmapType);
                 return;
             } catch (e) {
                 glowUnavailable = true;
                 glowBitmap = null;
             }
         }
-        // Native fallback uses a less concentrated central highlight.
-        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,189,175);
-        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,184,170);
-        dc.setColor(0x010101, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,179,166);
+        // A cheap fallback only if the native bitmap cannot be drawn.
         dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,175,161);
-        dc.setColor(0x020202, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,170,157);
-        dc.setColor(0x030303, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,165,152);
-        dc.setColor(0x040404, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,160,148);
-        dc.setColor(0x050505, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,155,143);
-        dc.setColor(0x050505, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,150,139);
-        dc.setColor(0x060606, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,146,134);
-        dc.setColor(0x070707, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,141,130);
-        dc.setColor(0x070707, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,136,125);
-        dc.setColor(0x090909, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,131,121);
-        dc.setColor(0x0a0a0a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,126,116);
-        dc.setColor(0x0b0b0b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,121,112);
-        dc.setColor(0x0d0d0d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,116,107);
-        dc.setColor(0x0e0e0e, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,112,103);
-        dc.setColor(0x101010, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,107,98);
-        dc.setColor(0x111111, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,102,94);
-        dc.setColor(0x131313, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,97,90);
-        dc.setColor(0x141414, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,92,85);
-        dc.setColor(0x161616, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,87,81);
-        dc.setColor(0x181818, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,82,76);
-        dc.setColor(0x1b1b1b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,78,72);
-        dc.setColor(0x1d1d1d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,73,67);
-        dc.setColor(0x202020, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,68,63);
-        dc.setColor(0x232323, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,63,58);
-        dc.setColor(0x262626, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,58,54);
-        dc.setColor(0x2a2a2a, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,53,49);
-        dc.setColor(0x2e2e2e, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,48,45);
-        dc.setColor(0x333333, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,44,40);
-        dc.setColor(0x383838, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,39,36);
-        dc.setColor(0x3d3d3d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,34,31);
-        dc.setColor(0x424242, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,29,27);
-        dc.setColor(0x474747, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,24,22);
-        dc.setColor(0x4b4b4b, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,19,18);
-        dc.setColor(0x4f4f4f, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,15,13);
-        dc.setColor(0x515151, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,10,9);
-        dc.setColor(0x535353, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,5,4);
+        dc.setColor(0x040404, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,150,139);
+        dc.setColor(0x080808, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,125,115);
+        dc.setColor(0x101010, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,100,92);
+        dc.setColor(0x181818, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,75,69);
+        dc.setColor(0x242424, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,50,46);
+        dc.setColor(0x2d2d2d, Graphics.COLOR_TRANSPARENT); dc.fillEllipse(cx,cy,25,23);
+    }
+    function hitTarget(x as Lang.Numeric, y as Lang.Numeric, target as Lang.Array<Lang.Numeric> or Null) as Lang.Boolean {
+        if (target == null) { return false; }
+        var bounds = target as Lang.Array<Lang.Numeric>;
+        return Math.abs(x-bounds[0]) <= bounds[2] && Math.abs(y-bounds[1]) <= SolarLayout.TOUCH_HALF_HEIGHT;
+    }
+    function hitInfo(x, y) as Lang.Number {
+        if (sleeping) { return 0; }
+        if (hitTarget(x,y,weatherTarget)) { return 1; }
+        if (hitTarget(x,y,notificationTarget)) { return 2; }
+        return 0;
     }
     function drawInfo(dc, cx, h) {
-        var y = h * 0.74;
+        var y = h * SolarLayout.INFO_Y_RATIO;
         var hasNotifications = notificationCount != null && notificationCount > 0;
+        // Match the hit region to the actual drawn alignment (one label can be centered).
         if (temperatureLabel != null) {
-            infoPair(dc, hasNotifications ? cx - 62 : cx, y, weatherIcon, temperatureLabel, metaFont, 0xc9cdd3);
-        }
+            var wc = hasNotifications ? cx - SolarLayout.INFO_OFFSET : cx;
+            var hw = infoPair(dc, wc, y, weatherIcon, temperatureLabel, metaFont, 0xc9cdd3, 1);
+            // 58px half-width maximum prevents adjacent targets from overlapping.
+            hw = Math.min(SolarLayout.TOUCH_MAX_HALF_WIDTH, Math.max(24, hw+12));
+            if (weatherTarget == null) { weatherTarget = [wc,y,hw]; }
+            else { weatherTarget[0]=wc; weatherTarget[1]=y; weatherTarget[2]=hw; }
+        } else { weatherTarget = null; }
         if (hasNotifications) {
-            infoPair(dc, temperatureLabel != null ? cx + 62 : cx, y, 4, notificationLabel, metaFont, 0xc9cdd3);
-        }
+            var nc = temperatureLabel != null ? cx + SolarLayout.INFO_OFFSET : cx;
+            var nh = infoPair(dc, nc, y, 4, notificationLabel, metaFont, 0xc9cdd3, 2);
+            nh = Math.min(SolarLayout.TOUCH_MAX_HALF_WIDTH, Math.max(24, nh+12));
+            if (notificationTarget == null) { notificationTarget = [nc,y,nh]; }
+            else { notificationTarget[0]=nc; notificationTarget[1]=y; notificationTarget[2]=nh; }
+        } else { notificationTarget = null; }
     }
     function drawAlwaysOn(dc, now, t, cx, cy) {
         // AMOLED sleep mode: dim, small minute-only text, no full ring or seconds.
         // Alternate between non-overlapping positions to avoid persistent lit pixels.
         var y = cy + (t.min % 2 == 0 ? -42 : 42);
-        is24Hour = System.getDeviceSettings().is24Hour;
+        if (!settingsKnown) {
+            is24Hour = System.getDeviceSettings().is24Hour;
+            settingsKnown = true;
+        }
         label(dc, cx, y, Graphics.FONT_XTINY, clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d"), 0x777777);
     }
     function onUpdate(dc) {
         try { render(dc); } catch (e) {
+            weatherTarget = null; notificationTarget = null;
             // A catchable graphics/data exception must not take down the clock.
             // Show a compact fallback and a diagnostic phase for the next screenshot.
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK); dc.clear();
@@ -440,14 +496,14 @@ class SolarView extends WatchUi.WatchFace {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
-        var r = w * 0.475;
+        var r = w * SolarLayout.RING_RADIUS_RATIO;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         var now = Time.now();
         var t = Gregorian.info(now, Time.FORMAT_SHORT);
         if (sleeping) { drawAlwaysOn(dc, now, t, cx, cy); return; }
         // A faint central vignette only in wake mode; the AOD stays completely black.
-        try { drawBackdrop(dc,cx,cy); } catch (e) {}
+        if (!ecoMode) { try { drawBackdrop(dc,cx,cy); } catch (e) {} }
         stage = "DATA";
         try { refreshData(now, t, cx, cy); } catch (e) {}
         stage = "RINGS";
@@ -460,13 +516,13 @@ class SolarView extends WatchUi.WatchFace {
         stage = "FONT";
         ensureFonts();
         try {
-            drawBatteryLabel(dc,cx,h*0.10);
-            label(dc, cx, h * 0.25, metaFont, dateLabel, 0xc9cdd3);
+            drawBatteryLabel(dc,cx,h*SolarLayout.BATTERY_Y_RATIO);
+            label(dc, cx, h * SolarLayout.DATE_Y_RATIO, metaFont, dateLabel, 0xc9cdd3);
         } catch (e) {}
         stage = "DIGITS";
         drawClock(dc, t);
         stage = "ICONS";
-        try { drawInfo(dc, cx, h); } catch (e) {}
+        try { drawInfo(dc, cx, h); } catch (e) { weatherTarget = null; notificationTarget = null; }
         stage = "SOLAR";
         dc.setPenWidth(5);
         arc(dc, 55, 125, r, cx, cy, 0x424a55);
@@ -474,7 +530,7 @@ class SolarView extends WatchUi.WatchFace {
             var segment = solarSegments[j];
             arc(dc, segment[0], segment[1], r, cx, cy, segment[2]);
         }
-        if (nextSolarLabel != null) { try { infoPair(dc, cx, h * 0.90, nextSolarIcon, nextSolarLabel, smallFont, 0xc9cdd3); } catch (e) {} }
+        if (nextSolarLabel != null) { try { infoPair(dc, cx, h * SolarLayout.SOLAR_Y_RATIO, nextSolarIcon, nextSolarLabel, smallFont, 0xc9cdd3, 3); } catch (e) {} }
         if (solarDot != null) {
             dc.setColor(0xdddddd, Graphics.COLOR_TRANSPARENT);
             var dot = solarDot as Lang.Array<Lang.Numeric>;
