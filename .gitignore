@@ -5,3 +5,7 @@ Watchface/bin/
 *.prg
 *.iq
 *.debug.xml
+
+__pycache__/
+*.py[cod]
+.repro-scratch/

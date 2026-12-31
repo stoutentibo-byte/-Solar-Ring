@@ -158,3 +158,58 @@ function solarNightModeCases(logger as Test.Logger) as Lang.Boolean {
     Test.assert(!v.nightMode);
     return true;
 }
+
+(:test)
+function forecastCacheRollover(logger as Test.Logger) as Lang.Boolean {
+    var cache = new SolarForecastCache();
+    cache.begin(650);
+    // Deliberately unsorted, include duplicate and expired bucket.
+    cache.addBucket(39000,43200,5,4.0);
+    cache.addBucket(39000,36000,90,4.0);
+    cache.addBucket(39000,39600,10,4.0);
+    cache.addBucket(39000,39600,5,4.0);
+    cache.addBucket(39000,46800,5,4.0);
+    cache.addBucket(39000,32400,100,20.0);
+    var before = cache.display(39000,false) as Lang.Array<Lang.Number or Lang.String>;
+    Test.assertEqual("90%",before[1]);
+    // No new native weather call as we pass 11:00.
+    var after = cache.display(39660,false) as Lang.Array<Lang.Number or Lang.String>;
+    Test.assertEqual("5%",after[1]);
+    Test.assert(cache.display(45000,false)==null); // expired retrieval (>90 min)
+    cache.clear();
+    Test.assert(cache.display(39660,false)==null);
+    cache.begin(661);
+    cache.addBucket(39660,39600,null,10.0);
+    var wind = cache.display(39660,true) as Lang.Array<Lang.Number or Lang.String>;
+    Test.assertEqual("22mph",wind[1]);
+    return true;
+}
+
+(:test)
+function batteryTrendGaps(logger as Test.Logger) as Lang.Boolean {
+    var b = new SolarBatteryTrend();
+    b.sample(1000,70.0,false,false);
+    b.sample(2500,60.0,false,false); // unobserved gap is not reliable discharge
+    Test.assert(b.ratePerDay==null);
+    Test.assertEqual(4.0,b.daysLeft(60.0,4.0,false));
+    b.sample(3000,59.0,false,false);
+    b.sample(3220,56.0,false,false);
+    Test.assert(b.ratePerDay!=null);
+    b.sample(3230,58.0,false,false); // unseen recharge
+    Test.assert(b.ratePerDay==null);
+    Test.assert(b.daysLeft(58.0,0.0,false)==null);
+    var labels = new SolarSmartData();
+    Test.assertEqual("<1h",labels.estimateLabel(0.01));
+    Test.assertEqual("99+",labels.notificationLabel(120));
+    return true;
+}
+
+(:test)
+function midnightSolarWrap(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    Test.assert(v.solarColor(0,60,1390)!=0x52658b);
+    Test.assertEqual(0x52658b,v.solarColor(5,60,1390));
+    Test.assertEqual(0xdf7b67,v.solarColor(1390,60,1390));
+    Test.assertEqual(-1,v.weatherSymbol(null));
+    return true;
+}

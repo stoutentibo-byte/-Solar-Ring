@@ -88,3 +88,17 @@ To render the non-simulator design preview from the shipped assets: `python scri
 - Four new user photos (6,7,8,9) guide custom vector curves: 6/nine independent shapes and refined oval counters, rounded 7 and balanced 8 loops. All main slots stay 83×153, unchanged shape alpha for 0–5, and all seconds masks intact. Seconds baseline raised ten native pixels (y254) to match the approximately 16 px gap below the stock digit baseline in the supplied photographs.
 - Photo observations normalize core luminance to each photo's bright rim to avoid baking camera pink/blue white-balance shifts into the design. Near-white top softens to pale cooler silver at base, with a bright outer lip and stronger, neutral upper inset shadow. Hour rim subtler; small seconds retain their sheen. Night variants use the same 0.84 brightness factor. Original photos are never embedded. The stock font is not available; shapes and lighting are independent reference-inspired artwork.
 - Regenerate selected main masks using `generate-clock-curves.py --digits 6789` in a scratch directory; keep the existing small seconds masks. Apply `crisp-digits.py --digits 6789 --kinds Hour,Minute` to the new masks, then `apply-reference-metallic.py --drawables Watchface/resources/drawables` and `generate-night-digits.py --drawables Watchface/resources/drawables`. The latter regenerates night variants with pixel-identical alpha. Layout constants regenerated using generate-layout.py.
+
+### V6.9: reliability and battery audit
+See [AUDIT.md](AUDIT.md) for before/after findings, verified checks, limitations
+and the physical test plan. Native weather is cached and recomputed at hourly
+rollover; battery trend rejects unobserved gaps and checkpoint errors. Render
+guarded low-memory fallback and prior slot release; minute data errors cannot
+trigger second-by-second retry loops. Normal approved drawable pixels and
+native-size static examples remain unchanged. Seconds generator's immutable
+original custom-art inputs live in `scripts/source-art/seconds`; reruns in
+scratch are deterministic. Host audit uses the tested local package versions
+Pillow 13.0.0, NumPy 2.3.5 and SciPy 1.17.0; the compiler's asset/API checks
+use Python standard library only. Signed package validation now checks its
+identity, target metadata, permissions and permitted file set. CI generic test
+bundle compilation never implies actual Garmin runtime execution.

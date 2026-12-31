@@ -8,6 +8,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 parser=argparse.ArgumentParser()
 parser.add_argument("--drawables",type=Path,required=True)
+parser.add_argument("--seconds-source",type=Path,default=Path(__file__).resolve().parent/"source-art/seconds")
 a=parser.parse_args()
 S=8
 def smooth(a,b,d):
@@ -59,7 +60,7 @@ for i in range(10):
   out=np.dstack((result,arr[:,:,3]));assert np.array_equal(out[:,:,3],arr[:,:,3]);Image.fromarray(out,'RGBA').save(p,optimize=True)
  # Seconds retain the original mask and metallic sheen. Match the broader
  # white balance/vertical gradient without adding a heavy bevel at this scale.
- sp=a.drawables/f'Second{i}.png';sec=np.array(Image.open(sp).convert('RGBA'));sh,sw,_=sec.shape
+ sp=a.drawables/f'Second{i}.png';sec=np.array(Image.open(a.seconds_source/f'Second{i}.png').convert('RGBA'));sh,sw,_=sec.shape
  st=np.arange(sh,dtype=float)[:,None]/max(1,sh-1)+np.zeros((sh,sw))
  tone=mix(np.array([250.,249.,251.]),np.array([226.,232.,241.]),st)
  rgbsec=sec[:,:,:3].astype(float)*.67+tone*.33

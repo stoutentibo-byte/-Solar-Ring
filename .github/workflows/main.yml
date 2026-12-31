@@ -14,14 +14,19 @@ on:
       - '.github/workflows/main.yml'
 permissions:
   contents: read
+concurrency:
+  group: solar-ring-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   compile-smoke:
     name: Compile source (generic, not FR965)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -37,7 +42,9 @@ jobs:
         env:
           CIQ_SDK: ${{ runner.temp }}/ciq-sdk
           CIQ_KEY: ${{ runner.temp }}/ciq-ci.der
-        run: bash scripts/build.sh smoke
+        run: |
+          bash scripts/build.sh smoke
+          bash scripts/build.sh test-smoke
       - name: Remove disposable CI signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/ciq-ci.der" "$RUNNER_TEMP/ciq-ci.pem"
@@ -46,15 +53,17 @@ jobs:
   # Do not enable this on a runner accessible to untrusted PRs or public repositories.
   target-release:
     name: FR965 signed IQ export (authorized runner only)
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CIQ_PRIVATE_RUNNER_READY == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private == true && vars.CIQ_PRIVATE_RUNNER_READY == 'true'
     needs: compile-smoke
     runs-on: [self-hosted, solar-ring-ciq]
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Build and verify signed target package
         run: bash scripts/build.sh export
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: SolarRing-FR965
           path: Watchface/bin/SolarRing.iq

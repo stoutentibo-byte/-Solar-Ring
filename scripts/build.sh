@@ -18,6 +18,12 @@ case "$mode" in
     test -s bin/SolarRing-generic.prg
     echo 'Generic compile only: no Forerunner 965 device definition or simulator verified.'
     ;;
+  test-smoke)
+    rm -f bin/SolarRing-test-generic.prg
+    "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -t -o bin/SolarRing-test-generic.prg -y "$CIQ_KEY" -w
+    test -s bin/SolarRing-test-generic.prg
+    echo 'Generic regression bundle compiled; tests are not executed.'
+    ;;
   device)
     rm -f bin/SolarRing.prg
     "$CIQ_SDK/bin/monkeyc" -f monkey.jungle -d fr965 -o bin/SolarRing.prg -y "$CIQ_KEY" -w
@@ -52,7 +58,8 @@ case "$mode" in
     "$seven" x -y "-o$tmp" bin/SolarRing.iq >/dev/null
     openssl dgst -sha256 -keyform DER -verify "$tmp/dev_key.pub" -signature "$tmp/manifest.sig2" "$tmp/manifest.xml"
     openssl pkey -inform DER -in "$CIQ_KEY" -pubout -outform DER | cmp - "$tmp/dev_key.pub"
-    echo 'Archive, signed manifest and release public key verified.'
+    python3 "$root/scripts/validate-release.py" "$tmp"
+    echo 'Archive, signed manifest, package identity and release public key verified.'
     ;;
-  *) echo 'Usage: build.sh [smoke|device|test|export|verify]' >&2; exit 2;;
+  *) echo 'Usage: build.sh [smoke|test-smoke|device|test|export|verify]' >&2; exit 2;;
 esac
