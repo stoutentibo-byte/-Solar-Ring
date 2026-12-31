@@ -27,7 +27,7 @@ class Font:
    v=self.chars[ch];w,h=v['width'],v['height'];mask=self.atlas.crop((v['x'],v['y'],v['x']+w,v['y']+h)).resize((w*S,h*S),Image.Resampling.LANCZOS);p=Image.new('RGB',mask.size,color);im.paste(p,(round((left+v['xoffset'])*S),round((top+v['yoffset'])*S)),mask);left+=v['xadvance']
 meta=Font('meta');small=Font('meta_small')
 def pair(center,y,name,s,c,font=meta):
- width=font.width(s);left=center-(26+9+width)/2;paste(name,left,y-13);font.label(left+35+width/2,y,s,c)
+ width=font.width(s);left=center-(26+5+width)/2;paste(name,left,y-13);font.label(left+31+width/2,y,s,c)
 def blend(a,b,t):t=max(0,min(1,t));return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
 knots=[0,20,45,80,100];colors=[(192,87,97),(224,150,94),(224,201,114),(117,173,137),(147,196,159)]
 def battery(p):
@@ -42,7 +42,7 @@ def solar(m,r,s):
  if m<=s-tw:return day
  if m<s:return blend(day,dusk,(m-(s-tw))/tw)
  return blend(dusk,night,(m-s)/75)
-# Match the 48px runtime bitmap with bilinear scaling.
+# Match the 128px dithered runtime bitmap with bilinear scaling.
 halo=Image.open(D/'WhiteHalo.png').convert('RGB').resize((388*S,358*S),Image.Resampling.BILINEAR)
 im.paste(halo,(round((CX-194)*S),round((CY-179)*S)))
 TR=454*.494
@@ -50,14 +50,18 @@ for i in range(60):line(pt(i*6-90,TR),pt(i*6-90,TR-(12 if i%5==0 else 5)),(156,1
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
 for i in range(0,length,3):
  end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
-small.label(CX,W*.10,f'{b}%',(162,165,169));meta.label(CX,W*.27,args.date,(179,182,186))
+battery_text=f'{b}%';bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*.10
+draw.rectangle(tuple(round(v*S) for v in (bl,by-6,bl+18,by+6)),outline=(201,205,211),width=S)
+draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,211))
+draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
+small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*.25,args.date,(201,205,211))
 hour,minute,seconds=args.time.split(':')
-for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,84+i*72,149)
-paste('Second'+seconds[0],384,272);paste('Second'+seconds[1],403,272)
-pair(CX-62,W*.71,'WeatherRain',args.temperature,(179,182,186));pair(CX+62,W*.71,'Bell',args.notifications,(179,182,186))
+for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,72+i*78,143)
+paste('Second'+seconds[0],389,272);paste('Second'+seconds[1],405,272)
+pair(CX-62,W*.74,'WeatherRain',args.temperature,(201,205,211));pair(CX+62,W*.74,'Bell',args.notifications,(201,205,211))
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)
-next_icon,next_label=('Sunrise','08:45') if moment<rise or moment>=setting else ('Sunset','16:40')
-pair(CX,W*.90,next_icon,next_label,(162,165,169),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
+next_icon,next_label=('Sunrise','8:45') if moment<rise or moment>=setting else ('Sunset','16:40')
+pair(CX,W*.90,next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
 result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS);result.save(args.output)
