@@ -20,16 +20,16 @@
 <bitmap id="Minute7" filename="Minute7.png" dithering="none" />
 <bitmap id="Minute8" filename="Minute8.png" dithering="none" />
 <bitmap id="Minute9" filename="Minute9.png" dithering="none" />
-<bitmap id="Second0" filename="Second0.png" />
-<bitmap id="Second1" filename="Second1.png" />
-<bitmap id="Second2" filename="Second2.png" />
-<bitmap id="Second3" filename="Second3.png" />
-<bitmap id="Second4" filename="Second4.png" />
-<bitmap id="Second5" filename="Second5.png" />
-<bitmap id="Second6" filename="Second6.png" />
-<bitmap id="Second7" filename="Second7.png" />
-<bitmap id="Second8" filename="Second8.png" />
-<bitmap id="Second9" filename="Second9.png" />
+<bitmap id="Second0" filename="Second0.png" dithering="none" />
+<bitmap id="Second1" filename="Second1.png" dithering="none" />
+<bitmap id="Second2" filename="Second2.png" dithering="none" />
+<bitmap id="Second3" filename="Second3.png" dithering="none" />
+<bitmap id="Second4" filename="Second4.png" dithering="none" />
+<bitmap id="Second5" filename="Second5.png" dithering="none" />
+<bitmap id="Second6" filename="Second6.png" dithering="none" />
+<bitmap id="Second7" filename="Second7.png" dithering="none" />
+<bitmap id="Second8" filename="Second8.png" dithering="none" />
+<bitmap id="Second9" filename="Second9.png" dithering="none" />
 
 <bitmap id="WeatherSun" filename="WeatherSun.png" />
 <bitmap id="WeatherCloud" filename="WeatherCloud.png" />

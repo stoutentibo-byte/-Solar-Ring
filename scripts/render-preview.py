@@ -3,8 +3,8 @@
 from pathlib import Path
 from PIL import Image,ImageDraw
 import math,re,argparse
-parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--weather-icon',default='WeatherRain');parser.add_argument('--notifications',default='17');args=parser.parse_args()
-P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=3;W=454;CX=CY=227;R=454*.475
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--native',action='store_true');parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--weather-icon',default='WeatherRain');parser.add_argument('--notifications',default='17');args=parser.parse_args()
+P=Path(__file__).resolve().parents[1]/'Watchface/resources';D=P/'drawables';S=1 if args.native else 3;W=454;CX=CY=227;R=454*.475
 im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
 def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
 def pt(a,r):q=math.radians(a);return (CX+r*math.cos(q),CY+r*math.sin(q))
@@ -62,4 +62,4 @@ for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)
 next_icon,next_label=('Sunrise','8:45') if moment<rise or moment>=setting else ('Sunset','16:40')
 pair(CX,W*.90,next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
-result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS);result.save(args.output)
+result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS) if not args.native else result;result.save(args.output)
