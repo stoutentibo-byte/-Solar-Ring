@@ -71,5 +71,15 @@ function complicationTouchRegions(logger as Test.Logger) as Lang.Boolean {
     Test.assertEqual(2,v.hitInfo(227,336));
     v.sleeping = true;
     Test.assertEqual(0,v.hitInfo(227,336));
+    v.sleeping = false;
+    v.displayLow = true;
+    Test.assert(v.lowPowerDisplay());
+    Test.assertEqual(0,v.hitInfo(227,336));
+    v.displayLow = false;
+    v.displayOff = true;
+    Test.assert(v.lowPowerDisplay());
+    Test.assertEqual(0,v.hitInfo(227,336));
+    v.displayOff = false;
+    Test.assert(!v.lowPowerDisplay());
     return true;
 }

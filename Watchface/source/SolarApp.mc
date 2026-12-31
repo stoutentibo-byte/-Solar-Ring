@@ -16,20 +16,18 @@ class SolarApp extends Application.AppBase {
     function getInitialView() {
         var view = new SolarView();
         activeView = view;
-        view.applyPreferences();
+        view.syncDisplayMode();
         return [view, new SolarFaceDelegate(view)];
     }
-    function onSettingsChanged() as Void {
-        if (activeView != null) {
-            (activeView as SolarView).applyPreferences();
-            WatchUi.requestUpdate();
-        }
+    function onDisplayModeChanged() as Void {
+        if (activeView != null) { (activeView as SolarView).syncDisplayMode(); }
     }
 }
 
 class SolarView extends WatchUi.WatchFace {
     var sleeping = false;
-    var ecoMode = false;
+    var displayLow = false;
+    var displayOff = false;
     var glowBitmap as Graphics.BitmapType or Null = null;
     var glowUnavailable = false;
     // IDs are cheap; don't allocate all 30 full-size glyphs at startup.
@@ -87,16 +85,24 @@ class SolarView extends WatchUi.WatchFace {
     var is24Hour = true;
 
     function initialize() { WatchFace.initialize(); }
-    function applyPreferences() {
-        var previous = ecoMode;
-        try {
-            var value = Application.Properties.getValue("EcoMode");
-            ecoMode = value instanceof Lang.Boolean && value == true;
-        } catch (e) { ecoMode = false; }
-        if (ecoMode && !previous) {
-            glowBitmap = null;
-            secondsBitmaps = [null,null,null,null,null,null,null,null,null,null];
+    function syncDisplayMode() {
+        // Garmin exposes AMOLED display mode, not the global Battery Saver toggle.
+        // Fall back to the standard WatchFace sleep callbacks on older firmware.
+        if (System has :getDisplayMode) {
+            try {
+                var previous = displayLow || displayOff;
+                var mode = System.getDisplayMode();
+                displayLow = mode == System.DISPLAY_MODE_LOW_POWER;
+                displayOff = mode == System.DISPLAY_MODE_OFF;
+                if (displayLow || displayOff) {
+                    weatherTarget = null;
+                    notificationTarget = null;
+                } else if (previous) { lastMinute = -1; }
+            } catch (e) { displayLow = false; displayOff = false; }
         }
+    }
+    function lowPowerDisplay() as Lang.Boolean {
+        return sleeping || displayLow || displayOff;
     }
     function onEnterSleep() {
         sleeping = true;
@@ -105,6 +111,7 @@ class SolarView extends WatchUi.WatchFace {
     }
     function onExitSleep() {
         sleeping = false;
+        syncDisplayMode();
         // A gesture refreshes notification/settings data, but does not force weather/GPS reads.
         lastMinute = -1;
         // The system already schedules full updates in high-power mode.
@@ -374,7 +381,6 @@ class SolarView extends WatchUi.WatchFace {
             }
             dc.drawBitmap(SolarLayout.DIGIT_X + k * SolarLayout.DIGIT_PITCH, SolarLayout.DIGIT_Y, slotBitmaps[k] as Graphics.BitmapType);
         }
-        if (ecoMode) { return; }
         // Small seconds are cached on first use; no repeated resource allocation per second.
         var secTens = (t.sec / 10).toNumber();
         for (var j = 0; j < 2; j++) {
@@ -439,7 +445,7 @@ class SolarView extends WatchUi.WatchFace {
         return Math.abs(x-bounds[0]) <= bounds[2] && Math.abs(y-bounds[1]) <= SolarLayout.TOUCH_HALF_HEIGHT;
     }
     function hitInfo(x, y) as Lang.Number {
-        if (sleeping) { return 0; }
+        if (lowPowerDisplay()) { return 0; }
         if (hitTarget(x,y,weatherTarget)) { return 1; }
         if (hitTarget(x,y,notificationTarget)) { return 2; }
         return 0;
@@ -475,13 +481,18 @@ class SolarView extends WatchUi.WatchFace {
         label(dc, cx, y, Graphics.FONT_XTINY, clockHour(t.hour).format("%02d") + ":" + t.min.format("%02d"), 0x777777);
     }
     function onUpdate(dc) {
+        // Avoid all rendering and data reads if the display is actually off.
+        if (displayOff) {
+            syncDisplayMode();
+            if (displayOff) { return; }
+        }
         try { render(dc); } catch (e) {
             weatherTarget = null; notificationTarget = null;
             // A catchable graphics/data exception must not take down the clock.
             // Show a compact fallback and a diagnostic phase for the next screenshot.
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK); dc.clear();
             var t = Time.now();
-            if (sleeping) {
+            if (lowPowerDisplay()) {
                 // A fallback must keep AMOLED sleep dim and minute-only too.
                 label(dc, dc.getWidth()/2, dc.getHeight()/2 + ((t.value()/60).toNumber()%2 == 0 ? -42 : 42), Graphics.FONT_XTINY, fmt(t), 0x555555);
                 return;
@@ -501,9 +512,9 @@ class SolarView extends WatchUi.WatchFace {
         dc.clear();
         var now = Time.now();
         var t = Gregorian.info(now, Time.FORMAT_SHORT);
-        if (sleeping) { drawAlwaysOn(dc, now, t, cx, cy); return; }
+        if (lowPowerDisplay()) { drawAlwaysOn(dc, now, t, cx, cy); return; }
         // A faint central vignette only in wake mode; the AOD stays completely black.
-        if (!ecoMode) { try { drawBackdrop(dc,cx,cy); } catch (e) {} }
+        try { drawBackdrop(dc,cx,cy); } catch (e) {}
         stage = "DATA";
         try { refreshData(now, t, cx, cy); } catch (e) {}
         stage = "RINGS";
