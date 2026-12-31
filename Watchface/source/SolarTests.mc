@@ -86,3 +86,55 @@ function complicationTouchRegions(logger as Test.Logger) as Lang.Boolean {
     Test.assert(!v.lowPowerDisplay());
     return true;
 }
+
+(:test)
+function smartLabelCases(logger as Test.Logger) as Lang.Boolean {
+    var s = new SolarSmartData();
+    Test.assertEqual("1h42",s.durationLabel(6120));
+    Test.assertEqual("1m",s.durationLabel(1));
+    Test.assertEqual("24h00",s.durationLabel(86400));
+    Test.assertEqual("80% 18km/h",s.forecastLabel(80,5.0));
+    Test.assertEqual("0%",s.forecastLabel(0,null));
+    Test.assertEqual("18km/h",s.forecastLabel(null,5.0));
+    Test.assert(s.forecastLabel(-1,-1) == null);
+    Test.assertEqual("~7d",s.estimateLabel(7.8));
+    Test.assertEqual("~12h",s.estimateLabel(0.5));
+    Test.assertEqual("",s.estimateLabel(null));
+    return true;
+}
+
+(:test)
+function batteryTrendCases(logger as Test.Logger) as Lang.Boolean {
+    var trend = new SolarBatteryTrend();
+    // Never access the persistent store in these deterministic unit tests.
+    trend.sample(1000,70.0,false,false);
+    Test.assertEqual(5.0,trend.daysLeft(70.0,5.0,false));
+    trend.sample(1100,69.0,false,false);
+    Test.assert(trend.ratePerDay == null);
+    trend.sample(1720,66.0,false,false);
+    Test.assertEqual(8.0,trend.ratePerDay);
+    Test.assertEqual(8.25,trend.daysLeft(66.0,5.0,false));
+    trend.sample(1721,67.0,true,false);
+    Test.assert(trend.ratePerDay == null);
+    Test.assert(trend.daysLeft(67.0,5.0,true) == null);
+    trend.sample(1800,90.0,false,false);
+    Test.assertEqual(5.0,trend.daysLeft(90.0,5.0,false));
+    trend.sample(1700,89.0,false,false);
+    Test.assert(trend.ratePerDay == null);
+    return true;
+}
+
+(:test)
+function forecastTouchCases(logger as Test.Logger) as Lang.Boolean {
+    var v = new SolarView();
+    v.weatherTarget = [135,336,45];
+    v.forecastTarget = [279,336,76];
+    Test.assertEqual(1,v.hitInfo(135,336));
+    Test.assertEqual(1,v.hitInfo(305,336));
+    v.forecastTarget = null;
+    v.notificationTarget = [289,336,45];
+    Test.assertEqual(2,v.hitInfo(289,336));
+    v.onEnterSleep();
+    Test.assertEqual(0,v.hitInfo(289,336));
+    return true;
+}

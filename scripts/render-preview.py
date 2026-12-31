@@ -3,7 +3,7 @@
 from pathlib import Path
 from PIL import Image,ImageDraw
 import math,re,argparse,json
-parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--native',action='store_true');parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--weather-icon',default='WeatherRain');parser.add_argument('--notifications',default='17');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);parser.add_argument('--native',action='store_true');parser.add_argument('--time',default='10:44:42');parser.add_argument('--date',default='Wed 30 Dec');parser.add_argument('--battery',type=int,default=68);parser.add_argument('--temperature',default='8°');parser.add_argument('--weather-icon',default='WeatherRain');parser.add_argument('--notifications',default='17');parser.add_argument('--rain',type=int,default=80);parser.add_argument('--wind',type=int,default=24);parser.add_argument('--battery-estimate',default='~7d');args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1];L=json.loads((ROOT/'scripts/layout.json').read_text());P=ROOT/'Watchface/resources';D=P/'drawables';S=1 if args.native else 3;W=L['SCREEN_SIZE'];CX=CY=W//2;R=W*L['RING_RADIUS_RATIO']
 im=Image.new('RGB',(W*S,W*S),(0,0,0));draw=ImageDraw.Draw(im)
 def line(a,b,c,width=1):draw.line(tuple(round(v*S) for v in (*a,*b)),fill=c,width=round(width*S))
@@ -48,7 +48,7 @@ im.paste(halo,(round((CX-L["HALO_WIDTH"]/2)*S),round((CY-L["HALO_HEIGHT"]/2)*S))
 arc(235,305,(72,72,75));b=args.battery;length=round(70*b/100)
 for i in range(0,length,3):
  end=min(i+3,length);f=(i+end)/2/length;arc(235+i,235+end,battery(b-22*(1-f)))
-battery_text=f'{b}%';bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*L["BATTERY_Y_RATIO"]
+battery_text=f'{b}%' + (' '+args.battery_estimate if args.battery_estimate else '');bw=small.width(battery_text);bl=CX-(20+6+bw)/2;by=W*L["BATTERY_Y_RATIO"]
 draw.rectangle(tuple(round(v*S) for v in (bl,by-6,bl+18,by+6)),outline=(201,205,211),width=S)
 draw.rectangle(tuple(round(v*S) for v in (bl+18,by-2,bl+20,by+2)),fill=(201,205,211))
 draw.rectangle(tuple(round(v*S) for v in (bl+2,by-4,bl+2+round(14*b/100),by+4)),fill=(201,205,211))
@@ -56,10 +56,17 @@ small.label(bl+26+bw/2,by,battery_text,(201,205,211));meta.label(CX,W*L["DATE_Y_
 hour,minute,seconds=args.time.split(':')
 for i,ch in enumerate(hour+minute):paste(('Hour' if i<2 else 'Minute')+ch,L["DIGIT_X"]+i*L["DIGIT_PITCH"],L["DIGIT_Y"])
 paste('Second'+seconds[0],L["SEC_X"],L["SEC_Y"]);paste('Second'+seconds[1],L["SEC_X"]+L["SEC_PITCH"],L["SEC_Y"])
-pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211));pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],'Bell',args.notifications,(201,205,211))
+if int(args.notifications)>0:
+ pair(CX-L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211));pair(CX+L["INFO_OFFSET"],W*L["INFO_Y_RATIO"],'Bell',args.notifications,(201,205,211))
+else:
+ pair(CX-92,W*L["INFO_Y_RATIO"],args.weather_icon,args.temperature,(201,205,211))
+ pair(CX+52,W*L["INFO_Y_RATIO"],'WeatherRain',f'{args.rain}% {args.wind}km/h',(201,205,211),small)
 arc(55,125,(66,74,85));rise=525;setting=1000
 for j in range(70):arc(55+j,56+j,solar((69-j)*1440/70,rise,setting))
 moment=int(hour)*60+int(minute)
 next_icon,next_label=('Sunrise','8:45') if moment<rise or moment>=setting else ('Sunset','16:40')
+remaining=(rise-moment if moment<rise else (1440-moment+rise if moment>=setting else setting-moment))
+hours,mins=divmod(remaining,60)
+next_label += (' '+f'{hours}h{mins:02d}' if hours else ' '+f'{mins}m')
 pair(CX,W*L["SOLAR_Y_RATIO"],next_icon,next_label,(201,205,211),small);dot=pt(125-70*moment/1440,R);draw.ellipse(tuple(round(v*S) for v in (dot[0]-4,dot[1]-4,dot[0]+4,dot[1]+4)),fill=(221,221,221))
 result=Image.new('RGB',(W*S,W*S),(22,24,27));mask=Image.new('L',result.size);ImageDraw.Draw(mask).ellipse((0,0,W*S-1,W*S-1),fill=255);result.paste(im,(0,0),mask);result=result.resize((908,908),Image.Resampling.LANCZOS) if not args.native else result;result.save(args.output)

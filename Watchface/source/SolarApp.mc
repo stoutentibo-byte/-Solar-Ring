@@ -53,6 +53,12 @@ class SolarView extends WatchUi.WatchFace {
     var lastSolarLon = null;
     var lastTemperatureMinute = -1;
     var batteryLabel = "--%";
+    var smart = new SolarSmartData();
+    var batteryTrend = new SolarBatteryTrend();
+    var forecastLabel = null;
+    var lastForecastMinute = -1;
+    var forecastValidUntil = -1;
+    var forecastTarget as Lang.Array<Lang.Numeric> or Null = null;
     var dateLabel = "";
     var notificationLabel = "0";
     var nextSolarLabel = null;
@@ -96,7 +102,7 @@ class SolarView extends WatchUi.WatchFace {
                 displayOff = mode == System.DISPLAY_MODE_OFF;
                 if (displayLow || displayOff) {
                     weatherTarget = null;
-                    notificationTarget = null;
+                    notificationTarget = null; forecastTarget = null;
                 } else if (previous) { lastMinute = -1; }
             } catch (e) { displayLow = false; displayOff = false; }
         }
@@ -107,7 +113,7 @@ class SolarView extends WatchUi.WatchFace {
     function onEnterSleep() {
         sleeping = true;
         weatherTarget = null;
-        notificationTarget = null;
+        notificationTarget = null; forecastTarget = null;
     }
     function onExitSleep() {
         sleeping = false;
@@ -220,7 +226,7 @@ class SolarView extends WatchUi.WatchFace {
         icons = [null,null,null,null,null,null,null];
         fontsReady = false;
         measuredText = [null,null,null,null];
-        weatherTarget = null; notificationTarget = null;
+        weatherTarget = null; notificationTarget = null; forecastTarget = null;
         displayRadius = dc.getWidth() * SolarLayout.RING_RADIUS_RATIO;
         syncDisplayMode();
         lastMinute = -1;
@@ -297,6 +303,48 @@ class SolarView extends WatchUi.WatchFace {
         // Solar data is independent of temperature; no active GPS or network calls.
         try { refreshSolar(now, date, getSolarLocation(weather), dayKey); } catch (e) {}
     }
+    function refreshTrainingWeather(now, minuteKey) {
+        if (forecastValidUntil < minuteKey || minuteKey < lastForecastMinute) {
+            forecastLabel = null;
+        }
+        if (lastForecastMinute >= 0 && minuteKey >= lastForecastMinute &&
+            minuteKey-lastForecastMinute < 30) { return; }
+        lastForecastMinute = minuteKey;
+        forecastLabel = null;
+        // The native hourly forecast is already cached by Garmin Connect.
+        // Look only at the next three hours (maximum rain probability and wind).
+        try {
+            if (!(Weather has :getHourlyForecast)) { return; }
+            var forecasts = Weather.getHourlyForecast();
+            if (forecasts == null) { return; }
+            var rain = null;
+            var wind = null;
+            var count = 0;
+            var lastValid = -1;
+            var current = now.value();
+            for (var i = 0; i < forecasts.size() && count < 3; i++) {
+                var hour = forecasts[i];
+                if (hour == null || hour.forecastTime == null) { continue; }
+                var stamp = hour.forecastTime.value();
+                // Include the current hourly bucket; exclude stale/far-future samples.
+                if (stamp < current-3600 || stamp >= current+10800) { continue; }
+                count++;
+                if (hour.precipitationChance != null && hour.precipitationChance >= 0 &&
+                    hour.precipitationChance <= 100 &&
+                    (rain == null || hour.precipitationChance > rain)) {
+                    rain = hour.precipitationChance;
+                }
+                if (hour.windSpeed != null && hour.windSpeed >= 0 && hour.windSpeed <= 60 &&
+                    (wind == null || hour.windSpeed > wind)) { wind = hour.windSpeed; }
+                var until = (stamp/60).toNumber()+60;
+                if (until > lastValid) { lastValid = until; }
+            }
+            if (count > 0 && lastValid >= minuteKey) {
+                forecastLabel = smart.forecastLabel(rain,wind);
+                forecastValidUntil = lastValid;
+            }
+        } catch (e) { forecastLabel = null; }
+    }
     function refreshData(now, t, cx, cy) {
         var minuteKey = (now.value() / 60).toNumber();
         if (minuteKey == lastMinute) { return; }
@@ -306,6 +354,7 @@ class SolarView extends WatchUi.WatchFace {
         var zone = clock.timeZoneOffset;
         if (lastZone != zone || lastDst != clock.dst || (lastObservedMinute >= 0 && minuteKey < lastObservedMinute)) {
             lastWeatherMinute = -1;
+            lastForecastMinute = -1; forecastLabel = null;
             lastSolarDay = -1;
             lastZone = zone;
             lastDst = clock.dst;
@@ -319,13 +368,24 @@ class SolarView extends WatchUi.WatchFace {
         }
         // Round once: tiny fractional battery fluctuations must not rebuild the arc.
         try {
-            var currentBattery = Math.round(System.getSystemStats().battery).toNumber();
+            var stats = System.getSystemStats();
+            var rawBattery = stats.battery;
+            var currentBattery = Math.round(rawBattery).toNumber();
             currentBattery = currentBattery < 0 ? 0 : (currentBattery > 100 ? 100 : currentBattery);
             if (currentBattery != battery) {
                 battery = currentBattery;
                 makeBatterySegments(battery);
-                batteryLabel = battery.format("%d") + "%";
             }
+            // Keep the basic battery indication even if the estimate is unavailable.
+            batteryLabel = battery.format("%d") + "%";
+            try {
+                var charging = stats has :charging && stats.charging;
+                var nativeDays = stats has :batteryInDays ? stats.batteryInDays : null;
+                batteryTrend.load();
+                batteryTrend.sample(minuteKey,rawBattery,charging,true);
+                var estimate = smart.estimateLabel(batteryTrend.daysLeft(rawBattery,nativeDays,charging));
+                if (estimate.length() > 0) { batteryLabel += " " + estimate; }
+            } catch (e) {}
         } catch (e) {}
         var newCount = 0;
         if (settings has :notificationCount && settings.notificationCount != null) {
@@ -346,12 +406,22 @@ class SolarView extends WatchUi.WatchFace {
             if (solarSegments.size() != 0) { solarSegments = []; }
         }
         refreshWeather(now, t, minuteKey, dayKey, settings);
+        // Notifications retain the right slot when present; don't load hourly data
+        // unless its training-weather slot can be shown.
+        if (notificationCount == 0) { refreshTrainingWeather(now,minuteKey); }
         var next = null;
         nextSolarIcon = 5;
         if (sunrise != null && now.value() < sunrise.value()) { next = sunrise; }
         else if (sunset != null && now.value() < sunset.value()) { next = sunset; nextSolarIcon = 6; }
         else if (tomorrowSunrise != null && now.value() < tomorrowSunrise.value()) { next = tomorrowSunrise; }
         nextSolarLabel = next == null ? null : fmtSide(next);
+        if (next != null) {
+            // Keep the actual local sunrise/sunset time and a compact countdown.
+            var remaining = next.value()-now.value();
+            if (remaining > 0 && remaining <= 86400) {
+                nextSolarLabel += " " + smart.durationLabel(remaining);
+            }
+        }
         solarDot = point(125 - 70 * (t.hour * 60 + t.min) / 1440.0, displayRadius, cx, cy);
         lastObservedMinute = minuteKey;
         lastMinute = minuteKey;
@@ -457,29 +527,37 @@ class SolarView extends WatchUi.WatchFace {
     }
     function hitInfo(x, y) as Lang.Number {
         if (lowPowerDisplay()) { return 0; }
-        if (hitTarget(x,y,weatherTarget)) { return 1; }
+        if (hitTarget(x,y,weatherTarget) || hitTarget(x,y,forecastTarget)) { return 1; }
         if (hitTarget(x,y,notificationTarget)) { return 2; }
         return 0;
     }
     function drawInfo(dc, cx, h) {
         var y = h * SolarLayout.INFO_Y_RATIO;
         var hasNotifications = notificationCount != null && notificationCount > 0;
-        // Match the hit region to the actual drawn alignment (one label can be centered).
+        var hasForecast = !hasNotifications && forecastLabel != null;
+        var hasRight = hasNotifications || hasForecast;
         if (temperatureLabel != null) {
-            var wc = hasNotifications ? cx - SolarLayout.INFO_OFFSET : cx;
-            var hw = infoPair(dc, wc, y, weatherIcon, temperatureLabel, metaFont, 0xc9cdd3, 1);
-            // 58px half-width maximum prevents adjacent targets from overlapping.
-            hw = touchHalfWidth(hw);
+            var wc = hasRight ? cx - (hasForecast ? 92 : SolarLayout.INFO_OFFSET) : cx;
+            var hw = touchHalfWidth(infoPair(dc,wc,y,weatherIcon,temperatureLabel,metaFont,0xc9cdd3,1));
             if (weatherTarget == null) { weatherTarget = [wc,y,hw]; }
             else { weatherTarget[0]=wc; weatherTarget[1]=y; weatherTarget[2]=hw; }
         } else { weatherTarget = null; }
         if (hasNotifications) {
+            forecastTarget = null;
             var nc = temperatureLabel != null ? cx + SolarLayout.INFO_OFFSET : cx;
-            var nh = infoPair(dc, nc, y, 4, notificationLabel, metaFont, 0xc9cdd3, 2);
-            nh = touchHalfWidth(nh);
+            var nh = touchHalfWidth(infoPair(dc,nc,y,4,notificationLabel,metaFont,0xc9cdd3,2));
             if (notificationTarget == null) { notificationTarget = [nc,y,nh]; }
             else { notificationTarget[0]=nc; notificationTarget[1]=y; notificationTarget[2]=nh; }
-        } else { notificationTarget = null; }
+        } else {
+            notificationTarget = null;
+            if (hasForecast) {
+                var fc = temperatureLabel != null ? cx+52 : cx;
+                var fw = infoPair(dc,fc,y,2,forecastLabel,smallFont,0xc9cdd3,2);
+                // The forecasts link to the weather glance, never notifications.
+                if (forecastTarget == null) { forecastTarget = [fc,y,fw+8]; }
+                else { forecastTarget[0]=fc; forecastTarget[1]=y; forecastTarget[2]=fw+8; }
+            } else { forecastTarget = null; }
+        }
     }
     function drawAlwaysOn(dc, now, t, cx, cy) {
         // AMOLED sleep mode: dim, small minute-only text, no full ring or seconds.
@@ -498,7 +576,7 @@ class SolarView extends WatchUi.WatchFace {
             if (displayOff) { return; }
         }
         try { render(dc); } catch (e) {
-            weatherTarget = null; notificationTarget = null;
+            weatherTarget = null; notificationTarget = null; forecastTarget = null;
             // A catchable graphics/data exception must not take down the clock.
             // Show a compact fallback and a diagnostic phase for the next screenshot.
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK); dc.clear();
@@ -544,7 +622,7 @@ class SolarView extends WatchUi.WatchFace {
         stage = "DIGITS";
         drawClock(dc, t);
         stage = "ICONS";
-        try { drawInfo(dc, cx, h); } catch (e) { weatherTarget = null; notificationTarget = null; }
+        try { drawInfo(dc, cx, h); } catch (e) { weatherTarget = null; notificationTarget = null; forecastTarget = null; }
         stage = "SOLAR";
         dc.setPenWidth(5);
         arc(dc, 55, 125, r, cx, cy, 0x424a55);
